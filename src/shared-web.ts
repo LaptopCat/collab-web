@@ -5,7 +5,8 @@ import type { Noise } from "./noise-index";
 export type SavedState = "idle" | "expanded" | "empty" | "missing";
 
 export interface SharedWeb {
-  nodes: { key: string; name: string; artistId?: number; noise?: Noise; state: SavedState }[];
+  // x and y when the node has a known place, like a genre on the everynoise map
+  nodes: { key: string; name: string; artistId?: number; noise?: Noise; state: SavedState; x?: number; y?: number }[];
   links: { a: string; b: string; weight: number }[];
 }
 
@@ -21,14 +22,14 @@ export async function save(path: string, body: unknown) {
 // loads the shared web now and every 20 seconds after, and adds what is new to the graph
 export function sync<T>(
   path: string,
-  toWeb: (data: T) => SharedWeb,
+  toWeb: (data: T) => SharedWeb | Promise<SharedWeb>,
   graph: Graph,
   view: { showToast(message: string): void; updateChrome(): void; fit(): void },
 ) {
   const load = async () => {
     const response = await fetch(path);
     if (!response.ok) throw new Error(`api ${response.status}`);
-    merge(graph, toWeb((await response.json()) as T));
+    merge(graph, await toWeb((await response.json()) as T));
     view.updateChrome();
   };
 
@@ -50,7 +51,10 @@ function merge(graph: Graph, web: SharedWeb) {
     let node = graph.find(saved.artistId, saved.name);
 
     if (!node) {
-      const [x, y] = nearLinked(graph, web, saved.key) ?? [(Math.random() - 0.5) * spread, (Math.random() - 0.5) * spread];
+      const [x, y] =
+        saved.x === undefined
+          ? (nearLinked(graph, web, saved.key) ?? [(Math.random() - 0.5) * spread, (Math.random() - 0.5) * spread])
+          : [saved.x, saved.y!];
       node = graph.addNode(saved, x, y);
     }
 
@@ -63,7 +67,9 @@ function merge(graph: Graph, web: SharedWeb) {
     if (a && b) graph.addLink(a, b, link.weight);
   }
 
-  if (graph.nodes.length > before) graph.commit(before ? 0.3 : 1);
+  // nodes that start in their known place only need a nudge, random ones need a full layout
+  const placed = web.nodes.some((node) => node.x !== undefined);
+  if (graph.nodes.length > before) graph.commit(before ? 0.3 : placed ? 0.1 : 1);
 }
 
 // new nodes from other people start next to a node they link to

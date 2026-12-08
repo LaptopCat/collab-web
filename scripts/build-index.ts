@@ -2,6 +2,7 @@
 
 import { readdirSync, readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
+import { nameKey } from "../src/name-key.ts";
 
 interface Artist {
   artistName: string;
@@ -18,10 +19,6 @@ const genres = read<{ genreName: string }[]>(join(data, "genres.json")).map(
   (genre) => genre.genreName,
 );
 const genreIndex = new Map(genres.map((name, i) => [name, i]));
-
-// the same as nameKey in src/itunes.ts
-const nameKey = (name: string) =>
-  (name.toLowerCase().match(/[\p{L}\p{N}]+/gu) ?? []).join(" ");
 
 const ids: Record<string, string> = {};
 const names: Record<string, string> = {};

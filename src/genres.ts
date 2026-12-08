@@ -12,6 +12,7 @@ const data = `https://cdn.jsdelivr.net/gh/tijnjh/everynoise-json@${dataCommit}/d
 interface Genre {
   genreName: string;
   style: { color: string };
+  positioning?: { top: number; left: number };
 }
 
 // undefined when everynoise has no such file
@@ -27,6 +28,21 @@ const slug = (name: string) => name.toLowerCase().replace(/[^a-z0-9]/g, "");
 
 // homepage order, so popular genres come first
 const allGenres = fetchJson<Genre[]>("/genres.json").then((genres) => genres ?? []);
+
+// where each genre sits on the everynoise map. the map is 15 times taller than wide, so it is stretched into
+// a square about 6000 wide, which keeps every genre near the genres it sits near on everynoise
+async function mapPlaces() {
+  const genres = await allGenres.catch(() => []);
+  const places = new Map<string, { x: number; y: number }>();
+
+  for (const genre of genres) {
+    if (!genre.positioning) continue;
+    const { left, top } = genre.positioning;
+    places.set(nameKey(genre.genreName), { x: (left - 750) * 4, y: (top - 11300) * 0.265 });
+  }
+
+  return places;
+}
 
 // genres have no artist ids, their color comes with them
 const graph = new Graph(() => undefined);
@@ -136,7 +152,14 @@ interface SavedGenres {
 
 sync<SavedGenres>(
   "/api/genres",
-  ({ genres, links }) => ({ nodes: genres.map((genre) => ({ ...genre, noise: { color: genre.color } })), links }),
+  async ({ genres, links }) => {
+    // a small web reads better grown by the physics than spread over the whole map
+    const places = genres.length > 500 ? await mapPlaces() : new Map();
+    return {
+      nodes: genres.map((genre) => ({ ...genre, noise: { color: genre.color }, ...places.get(genre.key) })),
+      links,
+    };
+  },
   graph,
   web,
 );

@@ -223,6 +223,19 @@ export function createWebView({ graph, noun, onTap, describe }: Options) {
     requestAnimationFrame(frame);
   }
 
+  // above this, links are one plain stroke and only the focused ones get their colors
+  const manyLinks = 1500;
+
+  // above this, only zooming in shows every label
+  const manyNodes = 300;
+
+  // the part of the world on screen, with a margin so nothing pops at the edge
+  let view0 = [0, 0];
+  let view1 = [0, 0];
+
+  const onScreen = (node: Node) =>
+    node.x! > view0[0] && node.x! < view1[0] && node.y! > view0[1] && node.y! < view1[1];
+
   function draw(focus: Node | undefined) {
     ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
     ctx.clearRect(0, 0, width, height);
@@ -230,9 +243,39 @@ export function createWebView({ graph, noun, onTap, describe }: Options) {
     ctx.translate(camera.x, camera.y);
     ctx.scale(camera.k, camera.k);
 
-    for (const link of graph.links) drawLink(link, focus);
-    for (const node of graph.nodes) drawNode(node);
-    for (const node of graph.nodes) drawLabel(node, focus);
+    const margin = 60;
+    view0 = camera.invert([-margin, -margin]);
+    view1 = camera.invert([width + margin, height + margin]);
+
+    if (graph.links.length > manyLinks) {
+      drawPlainLinks(focus);
+    } else {
+      for (const link of graph.links) drawLink(link, focus);
+    }
+
+    for (const node of graph.nodes) if (onScreen(node)) drawNode(node);
+    for (const node of graph.nodes) if (onScreen(node)) drawLabel(node, focus);
+  }
+
+  function drawPlainLinks(focus: Node | undefined) {
+    ctx.beginPath();
+
+    for (const link of graph.links) {
+      const { source: a, target: b } = link;
+      if (a === focus || b === focus || !(onScreen(a) || onScreen(b))) continue;
+      ctx.moveTo(a.x!, a.y!);
+      ctx.lineTo(b.x!, b.y!);
+    }
+
+    ctx.strokeStyle = `rgba(161,161,166,${focus ? 0.05 : 0.14})`;
+    ctx.lineWidth = 1 / camera.k;
+    ctx.stroke();
+
+    if (!focus) return;
+
+    for (const link of graph.links) {
+      if (link.source === focus || link.target === focus) drawLink(link, focus);
+    }
   }
 
   function drawLink(link: Link, focus: Node | undefined) {
@@ -304,7 +347,7 @@ export function createWebView({ graph, noun, onTap, describe }: Options) {
   }
 
   function drawLabel(node: Node, focus: Node | undefined) {
-    const important = node.state === "expanded" || node === focus || node === selected;
+    const important = node === focus || node === selected || (node.state === "expanded" && graph.nodes.length < manyNodes);
     const zoomedIn = camera.k > 0.75;
     const nearFocus = focus && graph.neighbors.get(focus)?.has(node);
 
