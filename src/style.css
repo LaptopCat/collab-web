@@ -1,0 +1,13 @@
+@import "tailwindcss";
+
+@theme {
+  --color-bg: #0c0c0f;
+  --color-panel: rgb(24 24 30 / 0.78);
+  --color-line: rgb(255 255 255 / 0.08);
+  --color-ink: #ececf1;
+  --color-muted: #8b8b96;
+}
+
+@utility panel {
+  @apply border border-line bg-panel backdrop-blur-lg;
+}
