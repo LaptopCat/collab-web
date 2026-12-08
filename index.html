@@ -3,43 +3,43 @@
   <head>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
-    <meta name="theme-color" content="#0c0c0f" />
+    <meta name="theme-color" content="#141415" />
     <title>collab web</title>
   </head>
-  <body class="h-dvh overflow-hidden overscroll-none bg-[radial-gradient(circle_at_50%_40%,#15151b,var(--color-bg)_70%)] text-ink">
+  <body class="h-dvh overflow-hidden overscroll-none bg-bg font-sans text-ink antialiased">
     <canvas id="canvas" class="fixed inset-0 cursor-grab touch-none"></canvas>
 
     <div class="fixed top-[max(16px,env(safe-area-inset-top))] left-1/2 z-10 w-[min(420px,calc(100vw-32px))] -translate-x-1/2">
       <input
         id="search"
         type="search"
-        placeholder="add an artist…"
+        placeholder="search artists"
         autocomplete="off"
         spellcheck="false"
-        class="panel w-full rounded-2xl px-4 py-3 text-base outline-none transition-colors focus:border-white/20"
+        class="panel h-12 w-full rounded-[10px] px-4 text-base transition-colors duration-150 ease-out placeholder:text-muted focus:border-ink/20 focus:outline-none"
       />
-      <ul id="results" class="panel mt-1.5 hidden rounded-2xl p-1"></ul>
+      <ul id="results" class="panel mt-2 hidden rounded-2xl p-1"></ul>
     </div>
 
-    <div id="empty" class="pointer-events-none fixed inset-0 grid place-content-center text-center text-muted transition-opacity duration-300">
-      <p class="m-1">search for an artist to start</p>
-      <p class="m-1 text-sm opacity-70">click a node to grow its collaborators · drag to move · scroll to zoom</p>
+    <div id="empty" class="pointer-events-none fixed inset-0 grid place-content-center gap-2 text-center transition-opacity duration-300 ease-out">
+      <p class="text-soft">search for an artist to start</p>
+      <p class="text-sm text-muted">tap a node to grow its collaborators · drag to move · pinch or scroll to zoom</p>
     </div>
 
-    <div class="fixed right-4 bottom-[max(16px,env(safe-area-inset-bottom))] flex items-center gap-2 text-sm text-muted">
-      <span id="stats" class="max-sm:hidden"></span>
-      <button id="fit" type="button" class="panel cursor-pointer rounded-xl px-3 py-1.5 text-ink hover:bg-white/10">fit</button>
-      <button id="clear" type="button" class="panel cursor-pointer rounded-xl px-3 py-1.5 text-ink hover:bg-white/10">clear</button>
+    <div class="fixed right-4 bottom-[max(16px,env(safe-area-inset-bottom))] flex items-center gap-2 text-sm">
+      <span id="stats" class="mr-2 font-mono text-xs text-muted tabular-nums max-sm:hidden"></span>
+      <button id="fit" type="button" class="panel focus-ring h-9 cursor-pointer rounded-[10px] px-4 transition-colors duration-150 ease-out hover:bg-raised active:scale-[0.97]">fit</button>
+      <button id="clear" type="button" class="panel focus-ring h-9 cursor-pointer rounded-[10px] px-4 transition-colors duration-150 ease-out hover:bg-raised active:scale-[0.97]">clear</button>
     </div>
 
     <div
       id="card"
-      class="panel pointer-events-none fixed bottom-[max(16px,env(safe-area-inset-bottom))] left-4 max-w-[min(320px,calc(100vw-32px))] translate-y-1.5 rounded-2xl border-l-3 border-l-(--accent) py-3 pr-3.5 pl-4 opacity-0 transition duration-150 data-show:pointer-events-auto data-show:translate-y-0 data-show:opacity-100"
+      class="panel pointer-events-none fixed bottom-[max(16px,env(safe-area-inset-bottom))] left-4 max-w-[min(320px,calc(100vw-32px))] translate-y-2 rounded-2xl px-4 py-3 opacity-0 transition-[opacity,translate] duration-200 ease-out data-show:pointer-events-auto data-show:translate-y-0 data-show:opacity-100"
     ></div>
 
     <div
       id="toast"
-      class="panel pointer-events-none fixed top-19 left-1/2 -translate-x-1/2 -translate-y-1.5 rounded-xl px-3.5 py-2 text-sm opacity-0 transition duration-200 data-show:translate-y-0 data-show:opacity-100"
+      class="panel pointer-events-none fixed top-20 left-1/2 -translate-x-1/2 -translate-y-2 rounded-[10px] px-4 py-2 text-sm opacity-0 transition-[opacity,translate] duration-200 ease-out data-show:translate-y-0 data-show:opacity-100"
     ></div>
 
     <script type="module" src="/src/main.ts"></script>

@@ -33,7 +33,7 @@ export interface Link extends SimulationLinkDatum<Node> {
   appear: number;
 }
 
-const neutral = "#8b8b96";
+const neutral = "#85858b";
 
 export class Graph {
   nodes: Node[] = [];

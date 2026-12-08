@@ -1,13 +1,27 @@
 @import "tailwindcss";
+@import "@fontsource-variable/geist";
+@import "@fontsource-variable/geist-mono";
 
+/* graphite ramp: the chrome stays grey, so the genre colors in the web carry the screen */
 @theme {
-  --color-bg: #0c0c0f;
-  --color-panel: rgb(24 24 30 / 0.78);
-  --color-line: rgb(255 255 255 / 0.08);
-  --color-ink: #ececf1;
-  --color-muted: #8b8b96;
+  --font-sans: "Geist Variable", ui-sans-serif, system-ui, sans-serif;
+  --font-mono: "Geist Mono Variable", ui-monospace, monospace;
+
+  --color-bg: #141415;
+  --color-card: #19191b;
+  --color-raised: #232325;
+  --color-line: rgb(237 237 237 / 0.08);
+  --color-ink: #ededed;
+  --color-soft: #a1a1a6;
+  --color-muted: #85858b;
+
+  --ease-out: cubic-bezier(0.22, 1, 0.36, 1);
 }
 
 @utility panel {
-  @apply border border-line bg-panel backdrop-blur-lg;
+  @apply border border-line bg-card;
+}
+
+@utility focus-ring {
+  @apply outline-none focus-visible:ring-2 focus-visible:ring-ink/40;
 }

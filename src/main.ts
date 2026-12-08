@@ -89,7 +89,7 @@ function renderCard() {
   const degree = graph.degree(node);
 
   const status = {
-    idle: "click to show collaborators",
+    idle: "tap or click to show collaborators",
     loading: "finding collaborators…",
     expanded: `${degree} connection${degree === 1 ? "" : "s"}`,
     empty: "no collaborators found",
@@ -97,14 +97,20 @@ function renderCard() {
   }[node.state];
 
   card.innerHTML = "";
-  card.style.setProperty("--accent", node.color);
 
+  // the genre dot is the one place the chrome borrows a color from the web
   const title = document.createElement("div");
-  title.className = "font-semibold";
-  title.textContent = node.name;
+  title.className = "flex items-center gap-2 font-medium";
+  const dot = document.createElement("span");
+  dot.className = "size-2 flex-none rounded-full";
+  dot.style.background = node.color;
+  const name = document.createElement("span");
+  name.className = "truncate";
+  name.textContent = node.name;
+  title.append(dot, name);
 
   const meta = document.createElement("div");
-  meta.className = "mt-0.5 text-sm text-muted";
+  meta.className = "mt-1 pl-4 text-sm text-soft";
   meta.textContent = [node.noise?.genre, status].filter(Boolean).join(" · ");
 
   card.append(title, meta);
@@ -114,7 +120,7 @@ function renderCard() {
     link.href = noisedexUrl(node.artistId);
     link.target = "_blank";
     link.rel = "noreferrer";
-    link.className = "mt-2 inline-block text-sm opacity-80 hover:opacity-100";
+    link.className = "focus-ring mt-2 ml-4 inline-block rounded text-sm text-muted transition-colors duration-150 ease-out hover:text-ink";
     link.textContent = "open in noisedex ↗";
     card.append(link);
   }
@@ -215,10 +221,10 @@ function renderResults() {
 
   found.forEach((artist, i) => {
     const item = document.createElement("li");
-    item.className = `flex cursor-pointer items-center gap-2.5 rounded-[10px] px-3 py-2.5 hover:bg-white/7 ${i === active ? "bg-white/7" : ""}`;
+    item.className = `flex h-10 cursor-pointer items-center gap-3 rounded-xl px-3 hover:bg-raised ${i === active ? "bg-raised" : ""}`;
 
     const dot = document.createElement("span");
-    dot.className = "size-2.5 flex-none rounded-full";
+    dot.className = "size-2 flex-none rounded-full";
     const noise = lookupNoise(artist.artistId, artist.artistName);
     dot.style.background = noise?.color ?? "var(--color-muted)";
 
@@ -432,22 +438,12 @@ function drawLink(link: Link, focus: Node | undefined) {
 }
 
 function drawNode(node: Node) {
-  const r = node.r * easeOutBack(node.appear);
+  const r = node.r * node.appear;
   if (r <= 0.1) return;
 
   const x = node.x!;
   const y = node.y!;
   const alpha = node.focus;
-
-  if (node.state === "expanded") {
-    const glow = ctx.createRadialGradient(x, y, r * 0.5, x, y, r * 3);
-    glow.addColorStop(0, withAlpha(node.color, 0.28 * alpha));
-    glow.addColorStop(1, withAlpha(node.color, 0));
-    ctx.fillStyle = glow;
-    ctx.beginPath();
-    ctx.arc(x, y, r * 3, 0, Math.PI * 2);
-    ctx.fill();
-  }
 
   ctx.beginPath();
   ctx.arc(x, y, r, 0, Math.PI * 2);
@@ -492,7 +488,7 @@ function drawLabel(node: Node, focus: Node | undefined) {
 
   // labels stay the same size on screen
   const size = (important ? 13 : 11) / camera.k;
-  ctx.font = `${important ? 600 : 450} ${size}px ui-sans-serif, system-ui, sans-serif`;
+  ctx.font = `${important ? 500 : 400} ${size}px "Geist Variable", ui-sans-serif, system-ui, sans-serif`;
   ctx.textAlign = "center";
   ctx.textBaseline = "top";
 
@@ -500,15 +496,10 @@ function drawLabel(node: Node, focus: Node | undefined) {
   const y = node.y! + node.r + 5 / camera.k;
 
   ctx.lineWidth = 3 / camera.k;
-  ctx.strokeStyle = `rgba(12,12,15,${0.85 * alpha})`;
+  ctx.strokeStyle = `rgba(20,20,21,${0.85 * alpha})`;
   ctx.strokeText(node.name, node.x!, y);
-  ctx.fillStyle = `rgba(236,236,241,${alpha})`;
+  ctx.fillStyle = `rgba(237,237,237,${alpha})`;
   ctx.fillText(node.name, node.x!, y);
-}
-
-function easeOutBack(t: number) {
-  const c = 1.4;
-  return 1 + (c + 1) * (t - 1) ** 3 + c * (t - 1) ** 2;
 }
 
 updateChrome();
