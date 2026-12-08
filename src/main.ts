@@ -314,12 +314,25 @@ view
   .call(zoomer.transform, camera)
   .on("dblclick.zoom", null);
 
-// d3 drops the click after a real drag or pan
-canvas.addEventListener("click", (event) => {
+// not "click": d3 cancels it on touch when the finger moves a pixel
+let tap: { id: number; x: number; y: number } | undefined;
+
+canvas.addEventListener("pointerdown", (event) => {
+  // a second finger means a pinch, not a tap
+  tap = event.isPrimary ? { id: event.pointerId, x: event.clientX, y: event.clientY } : undefined;
+});
+
+canvas.addEventListener("pointerup", (event) => {
+  const isTap = tap?.id === event.pointerId && Math.hypot(event.clientX - tap.x, event.clientY - tap.y) < 10;
+  tap = undefined;
+  if (!isTap) return;
+
   selected = nodeAt(event.clientX, event.clientY);
   if (selected) expand(selected);
   updateChrome();
 });
+
+canvas.addEventListener("pointercancel", () => (tap = undefined));
 
 canvas.addEventListener("pointermove", (event) => {
   const node = nodeAt(event.clientX, event.clientY);
