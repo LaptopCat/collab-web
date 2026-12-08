@@ -9,7 +9,7 @@ interface Index {
 
 export interface Noise {
   color: string;
-  genre: string;
+  genre?: string;
 }
 
 let index: Index | undefined;

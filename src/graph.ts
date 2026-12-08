@@ -9,7 +9,7 @@ import {
   type SimulationNodeDatum,
 } from "d3-force";
 import { nameKey } from "./name-key";
-import { lookupNoise, type Noise } from "./noise-index";
+import type { Noise } from "./noise-index";
 
 type NodeState = "idle" | "loading" | "expanded" | "empty" | "missing";
 
@@ -42,6 +42,9 @@ export class Graph {
   private byKey = new Map<string, Node>();
   private byId = new Map<number, Node>();
   neighbors = new Map<Node, Set<Node>>();
+
+  // where node colors come from, like the everynoise artist index
+  constructor(private lookup: (artistId: number | undefined, name: string) => Noise | undefined) {}
 
   sim = forceSimulation<Node, Link>()
     .velocityDecay(0.32)
@@ -78,7 +81,7 @@ export class Graph {
   }
 
   // reuses an existing node when the artist is already on the canvas
-  addNode(artist: { name: string; artistId?: number }, x: number, y: number, vx = 0, vy = 0) {
+  addNode(artist: { name: string; artistId?: number; noise?: Noise }, x: number, y: number, vx = 0, vy = 0) {
     const existing = this.find(artist.artistId, artist.name);
 
     if (existing) {
@@ -91,6 +94,7 @@ export class Graph {
       name: artist.name,
       artistId: artist.artistId,
       state: "idle",
+      noise: artist.noise,
       color: neutral,
       x,
       y,
@@ -106,7 +110,7 @@ export class Graph {
     this.byKey.set(node.key, node);
     if (node.artistId) this.byId.set(node.artistId, node);
     this.neighbors.set(node, new Set());
-    paint(node);
+    this.paint(node);
 
     return node;
   }
@@ -114,7 +118,21 @@ export class Graph {
   setId(node: Node, artistId: number) {
     node.artistId = artistId;
     this.byId.set(artistId, node);
-    paint(node);
+    this.paint(node);
+  }
+
+  // new ones bloom out of the parent in a ring. ones already on the canvas get a link that pulls them together
+  grow(parent: Node, others: { name: string; artistId?: number; noise?: Noise; weight: number }[]) {
+    const offset = Math.random() * Math.PI * 2;
+
+    others.forEach((other, i) => {
+      const angle = offset + (i / others.length) * Math.PI * 2;
+      const [cos, sin] = [Math.cos(angle), Math.sin(angle)];
+      const node = this.addNode(other, parent.x! + cos * 14, parent.y! + sin * 14, cos * 9, sin * 9);
+      this.addLink(parent, node, other.weight);
+    });
+
+    this.commit(0.9);
   }
 
   addLink(a: Node, b: Node, weight: number) {
@@ -131,15 +149,16 @@ export class Graph {
     this.sim.alpha(Math.max(this.sim.alpha(), energy));
   }
 
+  private paint(node: Node) {
+    node.noise ??= this.lookup(node.artistId, node.name);
+    node.color = node.noise?.color ?? neutral;
+  }
+
   recolor() {
-    this.nodes.forEach(paint);
+    this.nodes.forEach((node) => this.paint(node));
   }
 }
 
-function paint(node: Node) {
-  node.noise ??= lookupNoise(node.artistId, node.name);
-  node.color = node.noise?.color ?? neutral;
-}
 
 export function targetRadius(node: Node, graph: Graph) {
   const degree = graph.degree(node);
