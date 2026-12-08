@@ -53,6 +53,30 @@ export function createWebView({ graph, noun, onTap, describe }: Options) {
   let selected: Node | undefined;
   let dragged: Node | undefined;
 
+  // a traced path between two nodes, lit up over the rest of the web
+  let path: Node[] = [];
+  let pathNodes = new Set<Node>();
+  let pathLinks = new Set<Link>();
+  // how many of its steps are drawn so far, so it traces from one end to the other
+  let traced = 0;
+  let pathVersion = 0;
+
+  function showPath(nodes: Node[]) {
+    path = nodes;
+    pathNodes = new Set(nodes);
+    pathLinks = new Set(
+      graph.links.filter(({ source, target }) => {
+        const i = nodes.indexOf(source);
+        return i >= 0 && (nodes[i - 1] === target || nodes[i + 1] === target);
+      }),
+    );
+    traced = 0;
+    pathVersion++;
+    if (nodes.length) fit(nodes);
+  }
+
+  const changeListeners: (() => void)[] = [];
+
   function nodeAt(sx: number, sy: number) {
     const [x, y] = camera.invert([sx, sy]);
     return graph.sim.find(x, y, 30 / camera.k);
@@ -71,6 +95,7 @@ export function createWebView({ graph, noun, onTap, describe }: Options) {
     empty.classList.toggle("opacity-0", graph.nodes.length > 0);
     stats.textContent = graph.nodes.length ? `${graph.nodes.length} ${noun} · ${graph.links.length} links` : "";
     renderCard();
+    changeListeners.forEach((listener) => listener());
   }
 
   function renderCard() {
@@ -170,11 +195,11 @@ export function createWebView({ graph, noun, onTap, describe }: Options) {
     renderCard();
   });
 
-  function fit() {
-    if (!graph.nodes.length) return;
+  function fit(nodes = graph.nodes) {
+    if (!nodes.length) return;
 
-    const xs = graph.nodes.map((n) => n.x!);
-    const ys = graph.nodes.map((n) => n.y!);
+    const xs = nodes.map((n) => n.x!);
+    const ys = nodes.map((n) => n.y!);
     const [minX, maxX, minY, maxY] = [Math.min(...xs), Math.max(...xs), Math.min(...ys), Math.max(...ys)];
 
     const k = Math.max(0.15, Math.min(1.4, (width - 120) / (maxX - minX + 80), (height - 200) / (maxY - minY + 80)));
@@ -182,7 +207,7 @@ export function createWebView({ graph, noun, onTap, describe }: Options) {
     view.transition().duration(600).call(zoomer.transform, fitted);
   }
 
-  document.querySelector("#fit")!.addEventListener("click", fit);
+  document.querySelector("#fit")!.addEventListener("click", () => fit());
 
   // selects a node and glides the camera to it
   function focusOn(node: Node) {
@@ -216,10 +241,12 @@ export function createWebView({ graph, noun, onTap, describe }: Options) {
     if (moving) graph.sim.tick();
 
     const focus = hovered ?? dragged;
-    const state = `${camera}|${focus?.key}|${selected?.key}|${graph.nodes.length}|${graph.links.length}`;
+    const state = `${camera}|${focus?.key}|${selected?.key}|${graph.nodes.length}|${graph.links.length}|${pathVersion}`;
     const loading = graph.nodes.some((node) => node.state === "loading");
+    const tracing = traced < path.length - 1;
+    if (tracing) traced = Math.min(path.length - 1, traced + 0.12);
 
-    quietFrames = moving || loading || state !== lastState ? 0 : quietFrames + 1;
+    quietFrames = moving || loading || tracing || state !== lastState ? 0 : quietFrames + 1;
     lastState = state;
 
     // a second of frames lets the fades and growing nodes finish
@@ -229,7 +256,9 @@ export function createWebView({ graph, noun, onTap, describe }: Options) {
     for (const node of graph.nodes) {
       node.appear = lerp(node.appear, 1, 0.08);
       node.r = lerp(node.r, targetRadius(node, graph), 0.12);
-      const lit = !focus || node === focus || near?.has(node);
+      const lit = focus
+        ? node === focus || near!.has(node) || pathNodes.has(node)
+        : !pathNodes.size || pathNodes.has(node);
       node.focus = lerp(node.focus, lit ? 1 : 0.18, 0.15);
       node.spin += 0.08;
     }
@@ -264,8 +293,10 @@ export function createWebView({ graph, noun, onTap, describe }: Options) {
     if (graph.links.length > manyLinks) {
       drawPlainLinks(focus);
     } else {
-      for (const link of graph.links) drawLink(link, focus);
+      for (const link of graph.links) if (!pathLinks.has(link)) drawLink(link, focus);
     }
+
+    drawPath();
 
     for (const node of graph.nodes) if (onScreen(node)) drawNode(node);
     for (const node of graph.nodes) if (onScreen(node)) drawLabel(node, focus);
@@ -279,7 +310,7 @@ export function createWebView({ graph, noun, onTap, describe }: Options) {
   const linksPerPath = 100;
 
   function drawPlainLinks(focus: Node | undefined) {
-    ctx.strokeStyle = `rgba(161,161,166,${focus ? 0.05 : 0.14})`;
+    ctx.strokeStyle = `rgba(161,161,166,${focus || path.length ? 0.05 : 0.14})`;
     ctx.lineWidth = 1 / camera.k;
     ctx.beginPath();
 
@@ -287,7 +318,7 @@ export function createWebView({ graph, noun, onTap, describe }: Options) {
 
     for (const link of graph.linksByWeight) {
       const { source: a, target: b } = link;
-      if (a === focus || b === focus || !(onScreen(a) || onScreen(b))) continue;
+      if (a === focus || b === focus || pathLinks.has(link) || !(onScreen(a) || onScreen(b))) continue;
 
       ctx.moveTo(a.x!, a.y!);
       ctx.lineTo(b.x!, b.y!);
@@ -305,8 +336,53 @@ export function createWebView({ graph, noun, onTap, describe }: Options) {
     if (!focus) return;
 
     for (const link of graph.links) {
-      if (link.source === focus || link.target === focus) drawLink(link, focus);
+      if ((link.source === focus || link.target === focus) && !pathLinks.has(link)) drawLink(link, focus);
     }
+  }
+
+  // a slight bend reads as more organic than a ruler line
+  const bend = 0.08;
+
+  function control(a: Node, b: Node): [number, number] {
+    const dx = b.x! - a.x!;
+    const dy = b.y! - a.y!;
+    return [(a.x! + b.x!) / 2 - dy * bend, (a.y! + b.y!) / 2 + dx * bend];
+  }
+
+  // thick and in full color, with a soft glow, so it reads at any zoom
+  function drawPath() {
+    const width = Math.max(3, 2.5 / camera.k);
+    ctx.lineCap = "round";
+
+    for (let i = 0; i < Math.ceil(traced); i++) {
+      const a = path[i];
+      const b = path[i + 1];
+      const t = Math.min(1, traced - i);
+
+      // the first part of the curve, up to t, for the step that is tracing now
+      const [cx, cy] = control(a, b);
+      const qx = lerp(a.x!, cx, t);
+      const qy = lerp(a.y!, cy, t);
+      const ex = lerp(qx, lerp(cx, b.x!, t), t);
+      const ey = lerp(qy, lerp(cy, b.y!, t), t);
+
+      ctx.beginPath();
+      ctx.moveTo(a.x!, a.y!);
+      ctx.quadraticCurveTo(qx, qy, ex, ey);
+
+      ctx.strokeStyle = "rgba(255,255,255,0.14)";
+      ctx.lineWidth = width + 8 / camera.k;
+      ctx.stroke();
+
+      const gradient = ctx.createLinearGradient(a.x!, a.y!, b.x!, b.y!);
+      gradient.addColorStop(0, a.color);
+      gradient.addColorStop(1, b.color);
+      ctx.strokeStyle = gradient;
+      ctx.lineWidth = width;
+      ctx.stroke();
+    }
+
+    ctx.lineCap = "butt";
   }
 
   function drawLink(link: Link, focus: Node | undefined) {
@@ -316,20 +392,13 @@ export function createWebView({ graph, noun, onTap, describe }: Options) {
     const lit = focus && (a === focus || b === focus);
     const alpha = (lit ? 0.75 : 0.22) * link.appear * Math.min(a.focus, b.focus) ** (lit ? 0 : 1);
 
-    // a slight bend reads as more organic than a ruler line
-    const mx = (a.x! + b.x!) / 2;
-    const my = (a.y! + b.y!) / 2;
-    const dx = b.x! - a.x!;
-    const dy = b.y! - a.y!;
-    const bend = 0.08;
-
     const gradient = ctx.createLinearGradient(a.x!, a.y!, b.x!, b.y!);
     gradient.addColorStop(0, withAlpha(a.color, alpha));
     gradient.addColorStop(1, withAlpha(b.color, alpha));
 
     ctx.beginPath();
     ctx.moveTo(a.x!, a.y!);
-    ctx.quadraticCurveTo(mx - dy * bend, my + dx * bend, b.x!, b.y!);
+    ctx.quadraticCurveTo(...control(a, b), b.x!, b.y!);
     ctx.strokeStyle = gradient;
     ctx.lineWidth = (0.8 + Math.log2(1 + link.weight) * 0.7) * (lit ? 1.4 : 1);
     ctx.stroke();
@@ -368,7 +437,7 @@ export function createWebView({ graph, noun, onTap, describe }: Options) {
       ctx.stroke();
     }
 
-    if (node === selected) {
+    if (node === selected || node === path[0] || node === path.at(-1)) {
       ctx.beginPath();
       ctx.arc(x, y, r + 3.5, 0, Math.PI * 2);
       ctx.strokeStyle = "rgba(255,255,255,0.85)";
@@ -378,7 +447,8 @@ export function createWebView({ graph, noun, onTap, describe }: Options) {
   }
 
   function drawLabel(node: Node, focus: Node | undefined) {
-    const important = node === focus || node === selected || (node.state === "expanded" && graph.nodes.length < manyNodes);
+    const important =
+      node === focus || node === selected || pathNodes.has(node) || (node.state === "expanded" && graph.nodes.length < manyNodes);
     const zoomedIn = camera.k > 0.75;
     const nearFocus = focus && graph.neighbors.get(focus)?.has(node);
 
@@ -403,5 +473,14 @@ export function createWebView({ graph, noun, onTap, describe }: Options) {
   updateChrome();
   requestAnimationFrame(frame);
 
-  return { showToast, updateChrome, fit, focusOn, freeSpot };
+  return {
+    showToast,
+    updateChrome,
+    fit,
+    focusOn,
+    freeSpot,
+    showPath,
+    selected: () => selected,
+    onChange: (listener: () => void) => changeListeners.push(listener),
+  };
 }

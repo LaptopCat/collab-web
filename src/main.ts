@@ -3,6 +3,7 @@ import { getCollaborators, type Collaborator } from "./collaborators";
 import { Graph, type Node } from "./graph";
 import { findArtistByName, getReleases, noisedexUrl, searchArtists, type Artist } from "./itunes";
 import { lookupNoise, ready as noiseReady } from "./noise-index";
+import { createPath } from "./path";
 import { createSearch } from "./search";
 import { save as saveShared, sync, type SavedState } from "./shared-web";
 import { createWebView } from "./web-view";
@@ -14,7 +15,7 @@ noiseReady.then(() => graph.recolor());
 const web = createWebView({
   graph,
   noun: "artists",
-  onTap: expand,
+  onTap: (node) => path.tap(node) || expand(node),
   describe: (node) => {
     const degree = graph.degree(node);
 
@@ -32,6 +33,8 @@ const web = createWebView({
     };
   },
 });
+
+const path = createPath(graph, web);
 
 createSearch<Artist>({
   search: searchArtists,

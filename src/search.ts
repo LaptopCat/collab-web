@@ -1,14 +1,19 @@
 // the search field both pages share, with a results list you can pick from by keyboard
 
 interface Options<T> {
+  // defaults to the page search at the top
+  input?: HTMLInputElement;
+  results?: HTMLUListElement;
   search(term: string): Promise<T[]>;
   show(item: T): { name: string; color?: string; meta?: string };
   pick(item: T): void;
 }
 
-export function createSearch<T>({ search, show, pick }: Options<T>) {
-  const input = document.querySelector<HTMLInputElement>("#search")!;
-  const results = document.querySelector<HTMLUListElement>("#results")!;
+export function createSearch<T>({ search, show, pick, ...options }: Options<T>) {
+  // the page search clears after a pick, gets the / shortcut and starts focused
+  const main = !options.input;
+  const input = options.input ?? document.querySelector<HTMLInputElement>("#search")!;
+  const results = options.results ?? document.querySelector<HTMLUListElement>("#results")!;
 
   let token = 0;
   let timer: number | undefined;
@@ -52,8 +57,8 @@ export function createSearch<T>({ search, show, pick }: Options<T>) {
   }
 
   function choose(item: T) {
+    if (main) input.value = "";
     pick(item);
-    input.value = "";
     close();
   }
 
@@ -89,8 +94,10 @@ export function createSearch<T>({ search, show, pick }: Options<T>) {
 
   input.addEventListener("blur", close);
 
+  if (!main) return;
+
   window.addEventListener("keydown", (event) => {
-    if (event.key === "/" && document.activeElement !== input) {
+    if (event.key === "/" && !(document.activeElement instanceof HTMLInputElement)) {
       event.preventDefault();
       input.focus();
     }

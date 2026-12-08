@@ -156,6 +156,26 @@ export class Graph {
     this.sim.alpha(Math.max(this.sim.alpha(), energy));
   }
 
+  // the fewest hops from one node to another, both ends included. undefined when the web does not connect them yet
+  pathBetween(from: Node, to: Node) {
+    const cameFrom = new Map<Node, Node | undefined>([[from, undefined]]);
+    const queue = [from];
+
+    for (let i = 0; i < queue.length && !cameFrom.has(to); i++) {
+      for (const next of this.neighbors.get(queue[i])!) {
+        if (cameFrom.has(next)) continue;
+        cameFrom.set(next, queue[i]);
+        queue.push(next);
+      }
+    }
+
+    if (!cameFrom.has(to)) return undefined;
+
+    const path = [to];
+    while (path[0] !== from) path.unshift(cameFrom.get(path[0])!);
+    return path;
+  }
+
   private paint(node: Node) {
     node.noise ??= this.lookup(node.artistId, node.name);
     node.color = node.noise?.color ?? neutral;

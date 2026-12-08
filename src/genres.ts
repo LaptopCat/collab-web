@@ -1,6 +1,7 @@
 import "./style.css";
 import { Graph, type Node } from "./graph";
 import { nameKey } from "./name-key";
+import { createPath } from "./path";
 import { createSearch } from "./search";
 import { save as saveShared, sync, type SavedState } from "./shared-web";
 import { createWebView } from "./web-view";
@@ -50,7 +51,7 @@ const graph = new Graph(() => undefined);
 const web = createWebView({
   graph,
   noun: "genres",
-  onTap: expand,
+  onTap: (node) => path.tap(node) || expand(node),
   describe: (node) => {
     const degree = graph.degree(node);
 
@@ -65,6 +66,8 @@ const web = createWebView({
     return { status, link: { href: `https://noisedex.com/genre/${slug(node.name)}`, text: "open in noisedex ↗" } };
   },
 });
+
+const path = createPath(graph, web);
 
 createSearch<Genre>({
   search: async (term) => {

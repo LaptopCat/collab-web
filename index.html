@@ -29,7 +29,43 @@
     <div class="fixed right-4 bottom-[max(16px,env(safe-area-inset-bottom))] flex items-center gap-2 text-sm">
       <span id="stats" class="mr-2 font-mono text-xs text-muted tabular-nums max-sm:hidden"></span>
       <a href="/genres" class="panel focus-ring flex h-9 items-center rounded-[10px] px-4 transition-colors duration-150 ease-out hover:bg-raised">genres</a>
+      <button id="path-toggle" type="button" aria-pressed="false" class="panel focus-ring h-9 cursor-pointer rounded-[10px] px-4 transition-colors duration-150 ease-out hover:bg-raised active:scale-[0.97] aria-pressed:bg-raised">path</button>
       <button id="fit" type="button" class="panel focus-ring h-9 cursor-pointer rounded-[10px] px-4 transition-colors duration-150 ease-out hover:bg-raised active:scale-[0.97]">fit</button>
+    </div>
+
+    <div
+      id="path"
+      class="panel fixed top-[max(16px,env(safe-area-inset-top))] right-4 z-20 hidden w-[min(300px,calc(100vw-32px))] rounded-2xl p-3 data-show:block max-lg:top-[calc(max(16px,env(safe-area-inset-top))+60px)]"
+    >
+      <div class="mb-2 flex items-center justify-between pl-1">
+        <span class="text-sm text-soft">path between two artists</span>
+        <button id="path-close" type="button" aria-label="close" class="focus-ring size-7 cursor-pointer rounded-lg text-muted transition-colors duration-150 ease-out hover:bg-raised hover:text-ink">✕</button>
+      </div>
+      <div class="grid gap-2">
+        <div class="relative">
+          <input
+            id="path-from"
+            type="search"
+            placeholder="from"
+            autocomplete="off"
+            spellcheck="false"
+            class="h-10 w-full rounded-lg border border-line bg-bg px-3 text-base transition-colors duration-150 ease-out placeholder:text-muted focus:border-ink/20 focus:outline-none"
+          />
+          <ul class="panel absolute inset-x-0 top-full z-10 mt-1 hidden rounded-2xl p-1"></ul>
+        </div>
+        <div class="relative">
+          <input
+            id="path-to"
+            type="search"
+            placeholder="to"
+            autocomplete="off"
+            spellcheck="false"
+            class="h-10 w-full rounded-lg border border-line bg-bg px-3 text-base transition-colors duration-150 ease-out placeholder:text-muted focus:border-ink/20 focus:outline-none"
+          />
+          <ul class="panel absolute inset-x-0 top-full z-10 mt-1 hidden rounded-2xl p-1"></ul>
+        </div>
+      </div>
+      <div id="path-result" class="mt-3"></div>
     </div>
 
     <div
