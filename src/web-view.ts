@@ -271,11 +271,16 @@ export function createWebView({ graph, noun, onTap, describe }: Options) {
     for (const node of graph.nodes) if (onScreen(node)) drawLabel(node, focus);
   }
 
-  // drawing costs about the same for every link, so a frame draws at most this many, strongest first.
-  // zoomed in, fewer links are on screen and all of them fit
-  const linkBudget = 8000;
+  // a frame draws at most this many links, strongest first. zoomed in, fewer links are on screen and all of them fit.
+  // 3000 takes about 30ms without a GPU
+  const linkBudget = 3000;
+
+  // one path with thousands of crossing lines rasterizes much slower than many small paths
+  const linksPerPath = 100;
 
   function drawPlainLinks(focus: Node | undefined) {
+    ctx.strokeStyle = `rgba(161,161,166,${focus ? 0.05 : 0.14})`;
+    ctx.lineWidth = 1 / camera.k;
     ctx.beginPath();
 
     let drawn = 0;
@@ -283,13 +288,18 @@ export function createWebView({ graph, noun, onTap, describe }: Options) {
     for (const link of graph.linksByWeight) {
       const { source: a, target: b } = link;
       if (a === focus || b === focus || !(onScreen(a) || onScreen(b))) continue;
+
       ctx.moveTo(a.x!, a.y!);
       ctx.lineTo(b.x!, b.y!);
+
       if (++drawn === linkBudget) break;
+
+      if (drawn % linksPerPath === 0) {
+        ctx.stroke();
+        ctx.beginPath();
+      }
     }
 
-    ctx.strokeStyle = `rgba(161,161,166,${focus ? 0.05 : 0.14})`;
-    ctx.lineWidth = 1 / camera.k;
     ctx.stroke();
 
     if (!focus) return;
