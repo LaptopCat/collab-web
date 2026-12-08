@@ -2,6 +2,7 @@ import "./style.css";
 import { Graph, type Node } from "./graph";
 import { nameKey } from "./name-key";
 import { createSearch } from "./search";
+import { save as saveShared, sync, type SavedState } from "./shared-web";
 import { createWebView } from "./web-view";
 
 // fetched on the fly from everynoise-json, pinned so jsdelivr caches it
@@ -79,6 +80,7 @@ async function expand(node: Node) {
 
     if (!page) {
       node.state = "missing";
+      save(node, "missing");
       return;
     }
 
@@ -86,6 +88,7 @@ async function expand(node: Node) {
 
     if (!related.length) {
       node.state = "empty";
+      save(node, "empty");
       web.showToast(`no related genres for ${node.name}`);
       return;
     }
@@ -93,14 +96,14 @@ async function expand(node: Node) {
     node.state = "expanded";
 
     // everynoise lists the closest genres first, so they get the strongest links
-    graph.grow(
-      node,
-      related.map((genre, i) => ({
-        name: genre.genreName,
-        noise: { color: genre.style.color },
-        weight: Math.max(1, Math.round(10 / (1 + i / 3))),
-      })),
-    );
+    const others = related.map((genre, i) => ({
+      name: genre.genreName,
+      color: genre.style.color,
+      weight: Math.max(1, Math.round(10 / (1 + i / 3))),
+    }));
+
+    graph.grow(node, others.map((other) => ({ ...other, noise: { color: other.color } })));
+    save(node, "expanded", others);
   } catch {
     node.state = "idle";
     web.showToast("everynoise data didnt load, try again");
@@ -116,5 +119,24 @@ function addGenre(genre: Genre) {
   const [x, y] = web.freeSpot();
   const node = graph.addNode({ name: genre.genreName, noise: { color: genre.style.color } }, x, y);
   graph.commit(0.3);
+  save(node, "idle");
   web.focusOn(node);
 }
+
+function save(node: Node, state: SavedState, related?: { name: string; color: string; weight: number }[]) {
+  saveShared("/api/genres", { name: node.name, color: node.color, state, related }).catch(() =>
+    web.showToast("couldnt save to the shared web"),
+  );
+}
+
+interface SavedGenres {
+  genres: { key: string; name: string; color: string; state: SavedState }[];
+  links: { a: string; b: string; weight: number }[];
+}
+
+sync<SavedGenres>(
+  "/api/genres",
+  ({ genres, links }) => ({ nodes: genres.map((genre) => ({ ...genre, noise: { color: genre.color } })), links }),
+  graph,
+  web,
+);

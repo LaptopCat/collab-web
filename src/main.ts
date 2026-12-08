@@ -4,7 +4,7 @@ import { Graph, type Node } from "./graph";
 import { findArtistByName, getReleases, noisedexUrl, searchArtists, type Artist } from "./itunes";
 import { lookupNoise, ready as noiseReady } from "./noise-index";
 import { createSearch } from "./search";
-import { loadWeb, saveArtist, type SavedState, type SharedWeb } from "./shared-web";
+import { save as saveShared, sync, type SavedState } from "./shared-web";
 import { createWebView } from "./web-view";
 
 const graph = new Graph(lookupNoise);
@@ -43,7 +43,7 @@ createSearch<Artist>({
 });
 
 function save(node: Node, state: SavedState, collaborators?: Collaborator[]) {
-  saveArtist({ name: node.name, artistId: node.artistId, state, collaborators }).catch(() =>
+  saveShared("/api/web", { name: node.name, artistId: node.artistId, state, collaborators }).catch(() =>
     web.showToast("couldnt save to the shared web"),
   );
 }
@@ -104,48 +104,17 @@ function addArtist(artist: Artist) {
   web.focusOn(node);
 }
 
-// adds what is new in the shared web, and keeps what this tab already has
-function merge(shared: SharedWeb) {
-  const before = graph.nodes.length;
-  const spread = Math.sqrt(shared.artists.length) * 40;
-
-  for (const saved of shared.artists) {
-    let node = graph.find(saved.artistId ?? undefined, saved.name);
-
-    if (!node) {
-      const [x, y] = nearLinked(shared, saved.key) ?? [(Math.random() - 0.5) * spread, (Math.random() - 0.5) * spread];
-      node = graph.addNode({ name: saved.name, artistId: saved.artistId ?? undefined }, x, y);
-    }
-
-    if (node.state === "idle") node.state = saved.state;
-  }
-
-  for (const link of shared.links) {
-    const a = graph.get(link.a);
-    const b = graph.get(link.b);
-    if (a && b) graph.addLink(a, b, link.weight);
-  }
-
-  if (graph.nodes.length > before) graph.commit(before ? 0.3 : 1);
-  web.updateChrome();
+interface SavedArtists {
+  artists: { key: string; name: string; artistId: number | null; state: SavedState }[];
+  links: { a: string; b: string; weight: number }[];
 }
 
-// new artists from other people start next to an artist they link to
-function nearLinked(shared: SharedWeb, key: string) {
-  for (const { a, b } of shared.links) {
-    const other = a === key ? graph.get(b) : b === key ? graph.get(a) : undefined;
-    if (other) return [other.x! + Math.random() * 20 - 10, other.y! + Math.random() * 20 - 10];
-  }
-}
-
-loadWeb()
-  .then((shared) => {
-    merge(shared);
-    if (graph.nodes.length) setTimeout(web.fit, 1500);
-  })
-  .catch(() => web.showToast("couldnt load the shared web"));
-
-// picks up what other people added
-setInterval(() => {
-  if (!document.hidden) loadWeb().then(merge, () => {});
-}, 20_000);
+sync<SavedArtists>(
+  "/api/web",
+  ({ artists, links }) => ({
+    nodes: artists.map((artist) => ({ ...artist, artistId: artist.artistId ?? undefined })),
+    links,
+  }),
+  graph,
+  web,
+);
