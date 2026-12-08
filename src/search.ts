@@ -1,3 +1,5 @@
+import { icon } from "./icon";
+
 // the search field both pages share, with a results list you can pick from by keyboard
 
 interface Options<T> {
@@ -28,11 +30,7 @@ export function createSearch<T>({ search, show, pick, ...options }: Options<T>) 
       const { name, color, meta } = show(item);
 
       const row = document.createElement("li");
-      row.className = `flex h-10 cursor-pointer items-center gap-3 rounded-xl px-3 hover:bg-raised ${i === active ? "bg-raised" : ""}`;
-
-      const dot = document.createElement("span");
-      dot.className = "size-2 flex-none rounded-full";
-      dot.style.background = color ?? "var(--color-muted)";
+      row.className = `flex h-9 cursor-pointer items-center gap-3 px-3 hover:bg-raised ${i === active ? "bg-raised" : ""}`;
 
       const label = document.createElement("span");
       label.className = "truncate";
@@ -42,7 +40,7 @@ export function createSearch<T>({ search, show, pick, ...options }: Options<T>) 
       extra.className = "ml-auto text-sm whitespace-nowrap text-muted";
       extra.textContent = meta ?? "";
 
-      row.append(dot, label, extra);
+      row.append(icon(color), label, extra);
       row.addEventListener("pointerdown", (event) => {
         event.preventDefault();
         choose(item);

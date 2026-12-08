@@ -1,5 +1,6 @@
 // pick two nodes and trace the shortest path between them across the web
 import type { Graph, Node } from "./graph";
+import { icon } from "./icon";
 import { nameKey } from "./name-key";
 import { createSearch } from "./search";
 
@@ -107,28 +108,24 @@ export function createPath(graph: Graph, web: View) {
 
     const steps = path.length - 1;
     const count = document.createElement("p");
-    count.className = "mb-1 font-mono text-xs text-muted tabular-nums";
+    count.className = "mb-2 text-sm text-soft tabular-nums";
     count.textContent = `${steps} step${steps === 1 ? "" : "s"}`;
 
     const list = document.createElement("ol");
-    list.className = "max-h-[40dvh] overflow-y-auto";
+    list.className = "max-h-[40dvh] overflow-y-auto border-b border-line";
 
     for (const node of path) {
       const row = document.createElement("li");
       const button = document.createElement("button");
       button.type = "button";
       button.className =
-        "focus-ring flex h-9 w-full cursor-pointer items-center gap-3 rounded-lg px-2 text-left transition-colors duration-150 ease-out hover:bg-raised";
-
-      const dot = document.createElement("span");
-      dot.className = "size-2 flex-none rounded-full";
-      dot.style.background = node.color;
+        "focus-ring flex h-9 w-full cursor-pointer items-center gap-3 border-x border-t border-line bg-bg px-3 text-left transition-colors duration-150 ease-out hover:bg-raised";
 
       const name = document.createElement("span");
       name.className = "truncate";
       name.textContent = node.name;
 
-      button.append(dot, name);
+      button.append(icon(node.color), name);
       button.addEventListener("click", () => web.focusOn(node));
       row.append(button);
       list.append(row);

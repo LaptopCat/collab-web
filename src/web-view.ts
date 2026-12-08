@@ -3,6 +3,7 @@ import { drag } from "d3-drag";
 import { select } from "d3-selection";
 import "d3-transition";
 import { zoom, zoomIdentity, type ZoomTransform } from "d3-zoom";
+import { icon } from "./icon";
 import { targetRadius, type Graph, type Link, type Node } from "./graph";
 
 interface Options {
@@ -110,19 +111,16 @@ export function createWebView({ graph, noun, onTap, describe }: Options) {
 
     card.innerHTML = "";
 
-    // the dot is the one place the chrome borrows a color from the web
+    // the icon is the one place the chrome borrows a color from the web
     const title = document.createElement("div");
     title.className = "flex items-center gap-2 font-medium";
-    const dot = document.createElement("span");
-    dot.className = "size-2 flex-none rounded-full";
-    dot.style.background = node.color;
     const name = document.createElement("span");
     name.className = "truncate";
     name.textContent = node.name;
-    title.append(dot, name);
+    title.append(icon(node.color), name);
 
     const meta = document.createElement("div");
-    meta.className = "mt-1 pl-4 text-sm text-soft";
+    meta.className = "mt-1 pl-6 text-sm text-soft";
     meta.textContent = [node.noise?.genre, status].filter(Boolean).join(" · ");
 
     card.append(title, meta);
@@ -133,7 +131,7 @@ export function createWebView({ graph, noun, onTap, describe }: Options) {
       anchor.target = "_blank";
       anchor.rel = "noreferrer";
       anchor.className =
-        "focus-ring mt-2 ml-4 inline-block rounded text-sm text-muted transition-colors duration-150 ease-out hover:text-ink";
+        "focus-ring link mt-2 ml-6 inline-block text-sm text-soft hover:text-ink";
       anchor.textContent = link.text;
       card.append(anchor);
     }
@@ -456,7 +454,7 @@ export function createWebView({ graph, noun, onTap, describe }: Options) {
 
     // labels stay the same size on screen
     const size = (important ? 13 : 11) / camera.k;
-    ctx.font = `${important ? 500 : 400} ${size}px "Geist Variable", ui-sans-serif, system-ui, sans-serif`;
+    ctx.font = `${important ? 500 : 400} ${size}px "Geist Mono Variable", ui-monospace, monospace`;
     ctx.textAlign = "center";
     ctx.textBaseline = "top";
 
@@ -464,7 +462,7 @@ export function createWebView({ graph, noun, onTap, describe }: Options) {
     const y = node.y! + node.r + 5 / camera.k;
 
     ctx.lineWidth = 3 / camera.k;
-    ctx.strokeStyle = `rgba(20,20,21,${0.85 * alpha})`;
+    ctx.strokeStyle = `rgba(9,9,11,${0.85 * alpha})`;
     ctx.strokeText(node.name, node.x!, y);
     ctx.fillStyle = `rgba(237,237,237,${alpha})`;
     ctx.fillText(node.name, node.x!, y);

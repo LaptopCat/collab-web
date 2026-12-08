@@ -3,10 +3,10 @@
   <head>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
-    <meta name="theme-color" content="#141415" />
+    <meta name="theme-color" content="#09090b" />
     <title>collab web</title>
   </head>
-  <body class="h-dvh overflow-hidden overscroll-none bg-bg font-sans text-ink antialiased">
+  <body data-icon="mic" class="h-dvh overflow-hidden overscroll-none bg-bg font-sans text-ink antialiased">
     <canvas id="canvas" class="fixed inset-0 cursor-grab touch-none"></canvas>
 
     <div class="fixed top-[max(16px,env(safe-area-inset-top))] left-1/2 z-10 w-[min(420px,calc(100vw-32px))] -translate-x-1/2">
@@ -16,9 +16,9 @@
         placeholder="search artists"
         autocomplete="off"
         spellcheck="false"
-        class="panel h-12 w-full rounded-[10px] px-4 text-base transition-colors duration-150 ease-out placeholder:text-muted focus:border-ink/20 focus:outline-none"
+        class="panel h-9 w-full px-3 text-base transition-colors duration-150 ease-out placeholder:text-muted focus:border-ink/20 focus:outline-none"
       />
-      <ul id="results" class="panel mt-2 hidden rounded-2xl p-1"></ul>
+      <ul id="results" class="panel mt-1 hidden"></ul>
     </div>
 
     <div id="empty" class="pointer-events-none fixed inset-0 grid place-content-center gap-2 text-center transition-opacity duration-300 ease-out">
@@ -28,18 +28,18 @@
 
     <div class="fixed right-4 bottom-[max(16px,env(safe-area-inset-bottom))] flex items-center gap-2 text-sm">
       <span id="stats" class="mr-2 font-mono text-xs text-muted tabular-nums max-sm:hidden"></span>
-      <a href="/genres" class="panel focus-ring flex h-9 items-center rounded-[10px] px-4 transition-colors duration-150 ease-out hover:bg-raised">genres</a>
-      <button id="path-toggle" type="button" aria-pressed="false" class="panel focus-ring h-9 cursor-pointer rounded-[10px] px-4 transition-colors duration-150 ease-out hover:bg-raised active:scale-[0.97] aria-pressed:bg-raised">path</button>
-      <button id="fit" type="button" class="panel focus-ring h-9 cursor-pointer rounded-[10px] px-4 transition-colors duration-150 ease-out hover:bg-raised active:scale-[0.97]">fit</button>
+      <a href="/genres" class="panel focus-ring flex h-9 items-center px-4 transition-colors duration-150 ease-out hover:bg-raised">genres</a>
+      <button id="path-toggle" type="button" aria-pressed="false" class="panel focus-ring h-9 cursor-pointer px-4 transition-colors duration-150 ease-out hover:bg-raised aria-pressed:bg-ink aria-pressed:text-bg">path</button>
+      <button id="fit" type="button" class="panel focus-ring h-9 cursor-pointer px-4 transition-colors duration-150 ease-out hover:bg-raised">fit</button>
     </div>
 
     <div
       id="path"
-      class="panel fixed top-[max(16px,env(safe-area-inset-top))] right-4 z-20 hidden w-[min(300px,calc(100vw-32px))] rounded-2xl p-3 data-show:block max-lg:top-[calc(max(16px,env(safe-area-inset-top))+60px)]"
+      class="panel fixed top-[max(16px,env(safe-area-inset-top))] right-4 z-20 hidden w-[min(300px,calc(100vw-32px))] p-3 data-show:block max-lg:top-[calc(max(16px,env(safe-area-inset-top))+60px)]"
     >
-      <div class="mb-2 flex items-center justify-between pl-1">
-        <span class="text-sm text-soft">path between two artists</span>
-        <button id="path-close" type="button" aria-label="close" class="focus-ring size-7 cursor-pointer rounded-lg text-muted transition-colors duration-150 ease-out hover:bg-raised hover:text-ink">✕</button>
+      <div class="mb-2 flex items-center justify-between">
+        <span class="text-soft">path between two artists</span>
+        <button id="path-close" type="button" aria-label="close" class="focus-ring size-9 cursor-pointer text-muted transition-colors duration-150 ease-out hover:bg-raised hover:text-ink">✕</button>
       </div>
       <div class="grid gap-2">
         <div class="relative">
@@ -49,9 +49,9 @@
             placeholder="from"
             autocomplete="off"
             spellcheck="false"
-            class="h-10 w-full rounded-lg border border-line bg-bg px-3 text-base transition-colors duration-150 ease-out placeholder:text-muted focus:border-ink/20 focus:outline-none"
+            class="h-9 w-full border border-line bg-bg px-3 text-base transition-colors duration-150 ease-out placeholder:text-muted focus:border-ink/20 focus:outline-none"
           />
-          <ul class="panel absolute inset-x-0 top-full z-10 mt-1 hidden rounded-2xl p-1"></ul>
+          <ul class="panel absolute inset-x-0 top-full z-10 mt-1 hidden"></ul>
         </div>
         <div class="relative">
           <input
@@ -60,9 +60,9 @@
             placeholder="to"
             autocomplete="off"
             spellcheck="false"
-            class="h-10 w-full rounded-lg border border-line bg-bg px-3 text-base transition-colors duration-150 ease-out placeholder:text-muted focus:border-ink/20 focus:outline-none"
+            class="h-9 w-full border border-line bg-bg px-3 text-base transition-colors duration-150 ease-out placeholder:text-muted focus:border-ink/20 focus:outline-none"
           />
-          <ul class="panel absolute inset-x-0 top-full z-10 mt-1 hidden rounded-2xl p-1"></ul>
+          <ul class="panel absolute inset-x-0 top-full z-10 mt-1 hidden"></ul>
         </div>
       </div>
       <div id="path-result" class="mt-3"></div>
@@ -70,12 +70,12 @@
 
     <div
       id="card"
-      class="panel pointer-events-none fixed bottom-[max(16px,env(safe-area-inset-bottom))] left-4 max-w-[min(320px,calc(100vw-32px))] translate-y-2 rounded-2xl px-4 py-3 opacity-0 transition-[opacity,translate] duration-200 ease-out data-show:pointer-events-auto data-show:translate-y-0 data-show:opacity-100"
+      class="panel pointer-events-none fixed bottom-[max(16px,env(safe-area-inset-bottom))] left-4 max-w-[min(320px,calc(100vw-32px))] translate-y-2 px-4 py-3 opacity-0 transition-[opacity,translate] duration-200 ease-out data-show:pointer-events-auto data-show:translate-y-0 data-show:opacity-100"
     ></div>
 
     <div
       id="toast"
-      class="panel pointer-events-none fixed top-20 left-1/2 -translate-x-1/2 -translate-y-2 rounded-[10px] px-4 py-2 text-sm opacity-0 transition-[opacity,translate] duration-200 ease-out data-show:translate-y-0 data-show:opacity-100"
+      class="panel pointer-events-none fixed top-20 left-1/2 -translate-x-1/2 -translate-y-2 px-4 py-2 text-sm opacity-0 transition-[opacity,translate] duration-200 ease-out data-show:translate-y-0 data-show:opacity-100"
     ></div>
 
     <script type="module" src="/src/main.ts"></script>

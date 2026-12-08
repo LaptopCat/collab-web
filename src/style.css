@@ -1,19 +1,18 @@
 @import "tailwindcss";
-@import "@fontsource-variable/geist";
 @import "@fontsource-variable/geist-mono";
 
-/* graphite ramp: the chrome stays grey, so the genre colors in the web carry the screen */
+/* the zinc of noisedex dark: the chrome stays grey and square, so the genre colors in the web carry the screen */
 @theme {
-  --font-sans: "Geist Variable", ui-sans-serif, system-ui, sans-serif;
+  --font-sans: "Geist Mono Variable", ui-monospace, monospace;
   --font-mono: "Geist Mono Variable", ui-monospace, monospace;
 
-  --color-bg: #141415;
-  --color-card: #19191b;
-  --color-raised: #232325;
-  --color-line: rgb(237 237 237 / 0.08);
-  --color-ink: #ededed;
-  --color-soft: #a1a1a6;
-  --color-muted: #85858b;
+  --color-bg: #09090b;
+  --color-card: #27272a;
+  --color-raised: #3f3f46;
+  --color-line: rgb(250 250 250 / 0.1);
+  --color-ink: #fafafa;
+  --color-soft: #a1a1aa;
+  --color-muted: #8b8b94;
 
   --ease-out: cubic-bezier(0.22, 1, 0.36, 1);
 }
@@ -24,4 +23,9 @@
 
 @utility focus-ring {
   @apply outline-none focus-visible:ring-2 focus-visible:ring-ink/40;
+}
+
+/* links read as links, like on noisedex */
+@utility link {
+  @apply underline decoration-ink/40 underline-offset-4 transition-colors duration-150 ease-out hover:decoration-ink;
 }
