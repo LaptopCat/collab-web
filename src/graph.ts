@@ -143,9 +143,16 @@ export class Graph {
     this.neighbors.get(b)!.add(a);
   }
 
+  // strongest first, so a big web can draw the ones that matter most and stop
+  linksByWeight: Link[] = [];
+
   commit(energy = 0.7) {
     this.sim.nodes(this.nodes);
     this.sim.force<ReturnType<typeof forceLink<Node, Link>>>("link")!.links(this.links);
+    this.linksByWeight = [...this.links].sort((a, b) => b.weight - a.weight);
+
+    // a big web settles sooner, each step of its physics is slow
+    this.sim.alphaDecay(this.nodes.length > 1000 ? 0.03 : 0.012);
     this.sim.alpha(Math.max(this.sim.alpha(), energy));
   }
 

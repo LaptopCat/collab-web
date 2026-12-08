@@ -205,10 +205,25 @@ export function createWebView({ graph, noun, onTap, describe }: Options) {
     return hex + Math.round(alpha * 255).toString(16).padStart(2, "0");
   }
 
+  // frames since anything moved. a still web stops drawing, which matters once it has thousands of nodes
+  let quietFrames = 0;
+  let lastState = "";
+
   function frame() {
-    if (graph.sim.alpha() > graph.sim.alphaMin() || graph.sim.alphaTarget() > 0) graph.sim.tick();
+    requestAnimationFrame(frame);
+
+    const moving = graph.sim.alpha() > graph.sim.alphaMin() || graph.sim.alphaTarget() > 0;
+    if (moving) graph.sim.tick();
 
     const focus = hovered ?? dragged;
+    const state = `${camera}|${focus?.key}|${selected?.key}|${graph.nodes.length}|${graph.links.length}`;
+    const loading = graph.nodes.some((node) => node.state === "loading");
+
+    quietFrames = moving || loading || state !== lastState ? 0 : quietFrames + 1;
+    lastState = state;
+
+    // a second of frames lets the fades and growing nodes finish
+    if (quietFrames > 60) return;
     const near = focus && graph.neighbors.get(focus);
 
     for (const node of graph.nodes) {
@@ -220,7 +235,6 @@ export function createWebView({ graph, noun, onTap, describe }: Options) {
     }
 
     draw(focus);
-    requestAnimationFrame(frame);
   }
 
   // above this, links are one plain stroke and only the focused ones get their colors
@@ -257,14 +271,21 @@ export function createWebView({ graph, noun, onTap, describe }: Options) {
     for (const node of graph.nodes) if (onScreen(node)) drawLabel(node, focus);
   }
 
+  // drawing costs about the same for every link, so a frame draws at most this many, strongest first.
+  // zoomed in, fewer links are on screen and all of them fit
+  const linkBudget = 8000;
+
   function drawPlainLinks(focus: Node | undefined) {
     ctx.beginPath();
 
-    for (const link of graph.links) {
+    let drawn = 0;
+
+    for (const link of graph.linksByWeight) {
       const { source: a, target: b } = link;
       if (a === focus || b === focus || !(onScreen(a) || onScreen(b))) continue;
       ctx.moveTo(a.x!, a.y!);
       ctx.lineTo(b.x!, b.y!);
+      if (++drawn === linkBudget) break;
     }
 
     ctx.strokeStyle = `rgba(161,161,166,${focus ? 0.05 : 0.14})`;
