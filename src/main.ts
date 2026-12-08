@@ -3,13 +3,11 @@ import { drag } from "d3-drag";
 import { select } from "d3-selection";
 import "d3-transition";
 import { zoom, zoomIdentity, type ZoomTransform } from "d3-zoom";
-import { getCollaborators } from "./collaborators";
+import { getCollaborators, type Collaborator } from "./collaborators";
 import { Graph, targetRadius, type Link, type Node } from "./graph";
 import { findArtistByName, getReleases, noisedexUrl, searchArtists, type Artist } from "./itunes";
 import { lookupNoise, ready as noiseReady } from "./noise-index";
-
-// more than this turns a big artist into a hairball
-const maxCollaborators = 40;
+import { loadWeb, saveArtist, type SavedState, type SharedWeb } from "./shared-web";
 
 const canvas = document.querySelector<HTMLCanvasElement>("#canvas")!;
 const ctx = canvas.getContext("2d")!;
@@ -128,6 +126,12 @@ function renderCard() {
   card.toggleAttribute("data-show", true);
 }
 
+function save(node: Node, state: SavedState, collaborators?: Collaborator[]) {
+  saveArtist({ name: node.name, artistId: node.artistId, state, collaborators }).catch(() =>
+    showToast("couldnt save to the shared web"),
+  );
+}
+
 async function expand(node: Node) {
   if (node.state !== "idle") return;
 
@@ -140,6 +144,7 @@ async function expand(node: Node) {
 
       if (!artist) {
         node.state = "missing";
+        save(node, "missing");
         showToast(`couldnt find ${node.name} on itunes`);
         return;
       }
@@ -149,12 +154,14 @@ async function expand(node: Node) {
 
     const { artist, releases } = await getReleases(node.artistId!);
 
-    const collaborators = (
-      await getCollaborators({ artistId: node.artistId!, artistName: artist?.artistName ?? node.name }, releases)
-    ).slice(0, maxCollaborators);
+    const collaborators = await getCollaborators(
+      { artistId: node.artistId!, artistName: artist?.artistName ?? node.name },
+      releases,
+    );
 
     if (!collaborators.length) {
       node.state = "empty";
+      save(node, "empty");
       showToast(`no collaborators found for ${node.name}`);
       return;
     }
@@ -179,6 +186,7 @@ async function expand(node: Node) {
     });
 
     graph.commit(0.9);
+    save(node, "expanded", collaborators);
   } catch {
     node.state = "idle";
     showToast("itunes didnt answer, try again");
@@ -207,7 +215,42 @@ function addArtist(artist: Artist) {
   const node = graph.addNode({ name: artist.artistName, artistId: artist.artistId }, x, y);
   selected = node;
   graph.commit(0.3);
+  save(node, "idle");
   updateChrome();
+}
+
+// adds what is new in the shared web, and keeps what this tab already has
+function merge(web: SharedWeb) {
+  const before = graph.nodes.length;
+  const spread = Math.sqrt(web.artists.length) * 40;
+
+  for (const saved of web.artists) {
+    let node = graph.find(saved.artistId ?? undefined, saved.name);
+
+    if (!node) {
+      const [x, y] = nearLinked(web, saved.key) ?? [(Math.random() - 0.5) * spread, (Math.random() - 0.5) * spread];
+      node = graph.addNode({ name: saved.name, artistId: saved.artistId ?? undefined }, x, y);
+    }
+
+    if (node.state === "idle") node.state = saved.state;
+  }
+
+  for (const link of web.links) {
+    const a = graph.get(link.a);
+    const b = graph.get(link.b);
+    if (a && b) graph.addLink(a, b, link.weight);
+  }
+
+  if (graph.nodes.length > before) graph.commit(before ? 0.3 : 1);
+  updateChrome();
+}
+
+// new artists from other people start next to an artist they link to
+function nearLinked(web: SharedWeb, key: string) {
+  for (const { a, b } of web.links) {
+    const other = a === key ? graph.get(b) : b === key ? graph.get(a) : undefined;
+    if (other) return [other.x! + Math.random() * 20 - 10, other.y! + Math.random() * 20 - 10];
+  }
 }
 
 let searchToken = 0;
@@ -367,13 +410,6 @@ function fit() {
 
 document.querySelector("#fit")!.addEventListener("click", fit);
 
-document.querySelector("#clear")!.addEventListener("click", () => {
-  graph.clear();
-  hovered = selected = undefined;
-  view.transition().duration(600).call(zoomer.transform, home());
-  updateChrome();
-  input.focus();
-});
 
 const lerp = (from: number, to: number, t: number) => from + (to - from) * t;
 
@@ -505,3 +541,15 @@ function drawLabel(node: Node, focus: Node | undefined) {
 updateChrome();
 requestAnimationFrame(frame);
 input.focus();
+
+loadWeb()
+  .then((web) => {
+    merge(web);
+    if (graph.nodes.length) setTimeout(fit, 1500);
+  })
+  .catch(() => showToast("couldnt load the shared web"));
+
+// picks up what other people added
+setInterval(() => {
+  if (!document.hidden) loadWeb().then(merge, () => {});
+}, 20_000);

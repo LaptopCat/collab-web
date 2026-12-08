@@ -1,5 +1,6 @@
 // the collaborator finder from noisedex (src/lib/collaborators.ts and src/lib/artist-credit.ts)
-import { getArtistNames, nameKey, type Release } from "./itunes";
+import { getArtistNames, type Release } from "./itunes";
+import { nameKey } from "./name-key";
 
 export interface Collaborator {
   name: string;

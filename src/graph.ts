@@ -8,7 +8,7 @@ import {
   type SimulationLinkDatum,
   type SimulationNodeDatum,
 } from "d3-force";
-import { nameKey } from "./itunes";
+import { nameKey } from "./name-key";
 import { lookupNoise, type Noise } from "./noise-index";
 
 type NodeState = "idle" | "loading" | "expanded" | "empty" | "missing";
@@ -67,6 +67,10 @@ export class Graph {
 
   degree(node: Node) {
     return this.neighbors.get(node)?.size ?? 0;
+  }
+
+  get(key: string) {
+    return this.byKey.get(key);
   }
 
   find(artistId: number | undefined, name: string) {
@@ -129,15 +133,6 @@ export class Graph {
 
   recolor() {
     this.nodes.forEach(paint);
-  }
-
-  clear() {
-    this.nodes = [];
-    this.links = [];
-    this.byKey.clear();
-    this.byId.clear();
-    this.neighbors.clear();
-    this.commit(0);
   }
 }
 

@@ -4,7 +4,7 @@
   "type": "module",
   "scripts": {
     "dev": "vite",
-    "build": "tsc --noEmit && vite build",
+    "build": "tsc --noEmit && tsc --noEmit -p functions && vite build",
     "preview": "vite preview",
     "index": "node scripts/build-index.ts"
   },
@@ -18,6 +18,7 @@
     "d3-zoom": "^3.0.1"
   },
   "devDependencies": {
+    "@cloudflare/workers-types": "^5.20261203.1",
     "@tailwindcss/vite": "^4.3.5",
     "@types/d3-drag": "^3.0.7",
     "@types/d3-force": "^3.0.10",

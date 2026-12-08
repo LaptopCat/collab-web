@@ -1,3 +1,5 @@
+import { nameKey } from "./name-key";
+
 // plain itunes calls, ported from noisedex (src/lib/api/platforms/itunes-catalog.ts)
 
 export interface Artist {
@@ -36,9 +38,6 @@ async function call<T>(path: string, params: Record<string, string | number>) {
   return ((await response.json()) as { results: T[] }).results;
 }
 
-const words = (text: string): string[] => text.toLowerCase().match(/[\p{L}\p{N}]+/gu) ?? [];
-
-export const nameKey = (name: string) => words(name).join(" ");
 
 export async function searchArtists(name: string, limit = 8) {
   const results = await call<Artist>("search", { term: name, entity: "musicArtist", limit: 25 });

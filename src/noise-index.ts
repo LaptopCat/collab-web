@@ -1,5 +1,5 @@
 // colors and genres from everynoise-json, built by scripts/build-index.py
-import { nameKey } from "./itunes";
+import { nameKey } from "./name-key";
 
 interface Index {
   genres: string[];
