@@ -80,7 +80,7 @@ export function createWebView({ graph, noun, onTap, describe }: Options) {
 
   function nodeAt(sx: number, sy: number) {
     const [x, y] = camera.invert([sx, sy]);
-    return graph.sim.find(x, y, 30 / camera.k);
+    return graph.nearest(x, y, 30 / camera.k);
   }
 
   let toastTimer: number | undefined;
@@ -142,18 +142,21 @@ export function createWebView({ graph, noun, onTap, describe }: Options) {
   // drag starts only on a node, so drags on the background go to zoom and pan
   view
     .call(
-      drag<HTMLCanvasElement, unknown, Node | undefined>()
+      // d3 adds the pointer's movement to the subject's x and y, so they start at the pointer, not at the node
+      drag<HTMLCanvasElement, unknown, { node: Node; x: number; y: number } | undefined>()
         .container(canvas)
-        .subject((event) => nodeAt(event.x, event.y))
+        .subject((event) => {
+          const node = nodeAt(event.x, event.y);
+          return node && { node, x: event.x, y: event.y };
+        })
         .on("drag", (event) => {
-          dragged = event.subject;
-          graph.sim.alphaTarget(0.25);
-          [dragged!.fx, dragged!.fy] = camera.invert([event.x, event.y]);
+          const { node } = event.subject!;
+          dragged = node;
+          graph.physics.hold(node, ...camera.invert([event.x, event.y]));
         })
         .on("end", () => {
-          if (dragged) dragged.fx = dragged.fy = null;
+          if (dragged) graph.physics.release(dragged);
           dragged = undefined;
-          graph.sim.alphaTarget(0);
         }),
     )
     .call(zoomer)
@@ -235,8 +238,7 @@ export function createWebView({ graph, noun, onTap, describe }: Options) {
   function frame() {
     requestAnimationFrame(frame);
 
-    const moving = graph.sim.alpha() > graph.sim.alphaMin() || graph.sim.alphaTarget() > 0;
-    if (moving) graph.sim.tick();
+    const moving = graph.physics.frame() || !!dragged;
 
     const focus = hovered ?? dragged;
     const state = `${camera}|${focus?.key}|${selected?.key}|${graph.nodes.length}|${graph.links.length}|${pathVersion}`;
