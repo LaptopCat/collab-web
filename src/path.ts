@@ -1,5 +1,5 @@
 // pick two nodes and trace the shortest path between them across the web
-import type { Graph, Node } from "./graph";
+import { maxStops, type Graph, type Node } from "./graph";
 import { icon } from "./icon";
 import { nameKey } from "./name-key";
 import { createSearch } from "./search";
@@ -75,7 +75,7 @@ export function createPath(graph: Graph, web: View) {
       input,
       results: input.nextElementSibling as HTMLUListElement,
       search: async (term) => {
-        // an artist cannot be both an end and a constraint, or be both via and avoided
+        // a node cannot be both an end and a constraint, or be both via and avoided
         const exclude = new Set([...chosen.via, ...chosen.avoid, ...ends.filter(isNode)]);
         return searchNodes(term, exclude);
       },
@@ -147,6 +147,11 @@ export function createPath(graph: Graph, web: View) {
         }),
       );
     }
+
+    const full = chosen.via.length >= maxStops;
+    const via = fields.find((field) => field.kind === "via")!.input;
+    via.disabled = full;
+    via.placeholder = full ? `at most ${maxStops} stops` : labels.via;
   }
 
   function open(show: boolean) {
@@ -213,7 +218,10 @@ export function createPath(graph: Graph, web: View) {
     count.textContent = `${steps} step${steps === 1 ? "" : "s"}`;
 
     const list = document.createElement("ol");
-    list.className = "max-h-[40dvh] overflow-y-auto border-b border-line";
+    list.className = "border-b border-line";
+
+    // a via node at a dead end makes the path go there and back
+    const seen = new Set<Node>();
 
     for (const node of path) {
       const row = document.createElement("li");
@@ -229,10 +237,14 @@ export function createPath(graph: Graph, web: View) {
       button.append(icon(node.color), name);
       button.addEventListener("click", () => web.focusOn(node));
 
-      if (chosen.via.includes(node) && node !== ends[0] && node !== ends[1]) {
+      const isVia = chosen.via.includes(node) && node !== ends[0] && node !== ends[1];
+      const label = seen.has(node) ? "back" : isVia ? "via" : undefined;
+      seen.add(node);
+
+      if (label) {
         const tag = document.createElement("span");
         tag.className = "ml-auto text-xs text-muted";
-        tag.textContent = "via";
+        tag.textContent = label;
         button.append(tag);
       }
 

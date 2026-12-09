@@ -151,7 +151,7 @@ export class Graph {
     // an end already counts as passed through. the order of the rest is picked by the table below,
     // so cap their count before the subset table gets too big for a field update
     const stops = [...new Set(via)].filter((node) => node !== from && node !== to);
-    if (stops.length > 16 || stops.some((node) => blocked.has(node))) return;
+    if (stops.length > maxStops || stops.some((node) => blocked.has(node))) return;
 
     const start = this.walk(from, blocked);
     if (!stops.length) return pathTo(start.parent, from, to);
@@ -265,6 +265,8 @@ function pathTo(parent: Map<Node, Node | undefined>, from: Node, to: Node) {
   while (path[0] !== from) path.unshift(parent.get(path[0])!);
   return path;
 }
+
+export const maxStops = 16;
 
 export function targetRadius(node: Node, graph: Graph) {
   const degree = graph.degree(node);
