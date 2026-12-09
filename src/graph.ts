@@ -1,15 +1,7 @@
-import {
-  forceCollide,
-  forceLink,
-  forceManyBody,
-  forceSimulation,
-  forceX,
-  forceY,
-  type SimulationLinkDatum,
-  type SimulationNodeDatum,
-} from "d3-force";
+import type { SimulationNodeDatum } from "d3-force";
 import { nameKey } from "./name-key";
 import type { Noise } from "./noise-index";
+import { Physics } from "./physics";
 
 type NodeState = "idle" | "loading" | "expanded" | "empty" | "missing";
 
@@ -26,7 +18,7 @@ export interface Node extends SimulationNodeDatum {
   spin: number;
 }
 
-export interface Link extends SimulationLinkDatum<Node> {
+export interface Link {
   source: Node;
   target: Node;
   weight: number;
@@ -46,30 +38,23 @@ export class Graph {
   // where node colors come from, like the everynoise artist index
   constructor(private lookup: (artistId: number | undefined, name: string) => Noise | undefined) {}
 
-  sim = forceSimulation<Node, Link>()
-    .velocityDecay(0.32)
-    .alphaDecay(0.012)
-    .alphaMin(0.002)
-    .force(
-      "link",
-      forceLink<Node, Link>()
-        .distance((l) => 70 + targetRadius(l.source, this) + targetRadius(l.target, this) + 60 / Math.sqrt(l.weight))
-        .strength((l) => 0.7 / Math.min(this.degree(l.source), this.degree(l.target))),
-    )
-    .force(
-      "charge",
-      forceManyBody<Node>()
-        .strength((n) => (n.state === "expanded" ? -600 : -220))
-        .distanceMax(700)
-        .theta(0.9),
-    )
-    .force("collide", forceCollide<Node>((n) => n.r + 6).strength(0.6))
-    .force("x", forceX<Node>(0).strength(0.012))
-    .force("y", forceY<Node>(0).strength(0.012))
-    .stop();
+  physics = new Physics(this);
 
   degree(node: Node) {
     return this.neighbors.get(node)?.size ?? 0;
+  }
+
+  // the nearest node to a point, within a radius
+  nearest(x: number, y: number, radius: number) {
+    let found: Node | undefined;
+    let best = radius * radius;
+
+    for (const node of this.nodes) {
+      const d = (node.x! - x) ** 2 + (node.y! - y) ** 2;
+      if (d < best) [found, best] = [node, d];
+    }
+
+    return found;
   }
 
   get(key: string) {
@@ -90,6 +75,8 @@ export class Graph {
     }
 
     const node: Node = {
+      // the node's place in the worker's physics
+      index: this.nodes.length,
       key: nameKey(artist.name),
       name: artist.name,
       artistId: artist.artistId,
@@ -147,13 +134,8 @@ export class Graph {
   linksByWeight: Link[] = [];
 
   commit(energy = 0.7) {
-    this.sim.nodes(this.nodes);
-    this.sim.force<ReturnType<typeof forceLink<Node, Link>>>("link")!.links(this.links);
     this.linksByWeight = [...this.links].sort((a, b) => b.weight - a.weight);
-
-    // a big web settles sooner, each step of its physics is slow
-    this.sim.alphaDecay(this.nodes.length > 1000 ? 0.03 : 0.012);
-    this.sim.alpha(Math.max(this.sim.alpha(), energy));
+    this.physics.commit(energy);
   }
 
   // the fewest hops from one node to another, both ends included. undefined when the web does not connect them yet
