@@ -19,17 +19,21 @@ export async function save(path: string, body: unknown) {
   if (!response.ok) throw new Error(`api ${response.status}`);
 }
 
-// loads the shared web now and every 20 seconds after, and adds what is new to the graph
+// loads the whole shared web now, then every 20 seconds only what changed since, and adds what is new to the graph
 export function sync<T>(
   path: string,
   toWeb: (data: T) => SharedWeb | Promise<SharedWeb>,
   graph: Graph,
   view: { showToast(message: string): void; updateChrome(): void; fit(): void },
 ) {
+  let version = 0;
+
   const load = async () => {
-    const response = await fetch(path);
+    const response = await fetch(version ? `${path}?since=${version}` : path);
     if (!response.ok) throw new Error(`api ${response.status}`);
-    merge(graph, await toWeb((await response.json()) as T));
+    const data = (await response.json()) as T & { version?: number };
+    merge(graph, await toWeb(data));
+    version = data.version ?? 0;
     view.updateChrome();
   };
 
@@ -44,8 +48,9 @@ export function sync<T>(
 
 // keeps what this tab already has
 function merge(graph: Graph, web: SharedWeb) {
-  const before = graph.nodes.length;
+  const before = { nodes: graph.nodes.length, links: graph.links.length };
   const spread = Math.sqrt(web.nodes.length) * 40;
+  const linked = linkedKeys(web);
 
   for (const saved of web.nodes) {
     let node = graph.find(saved.artistId, saved.name);
@@ -53,7 +58,7 @@ function merge(graph: Graph, web: SharedWeb) {
     if (!node) {
       const [x, y] =
         saved.x === undefined
-          ? (nearLinked(graph, web, saved.key) ?? [(Math.random() - 0.5) * spread, (Math.random() - 0.5) * spread])
+          ? (nearLinked(graph, linked.get(saved.key)) ?? [(Math.random() - 0.5) * spread, (Math.random() - 0.5) * spread])
           : [saved.x, saved.y!];
       node = graph.addNode(saved, x, y);
     }
@@ -69,13 +74,26 @@ function merge(graph: Graph, web: SharedWeb) {
 
   // nodes that start in their known place only need a nudge, random ones need a full layout
   const placed = web.nodes.some((node) => node.x !== undefined);
-  if (graph.nodes.length > before) graph.commit(before ? 0.3 : placed ? 0.1 : 1);
+  const grew = graph.nodes.length > before.nodes || graph.links.length > before.links;
+  if (grew) graph.commit(before.nodes ? 0.3 : placed ? 0.1 : 1);
+}
+
+// the keys each key links to, so placing a node does not scan every link
+function linkedKeys(web: SharedWeb) {
+  const linked = new Map<string, string[]>();
+
+  for (const { a, b } of web.links) {
+    (linked.get(a) ?? linked.set(a, []).get(a)!).push(b);
+    (linked.get(b) ?? linked.set(b, []).get(b)!).push(a);
+  }
+
+  return linked;
 }
 
 // new nodes from other people start next to a node they link to
-function nearLinked(graph: Graph, web: SharedWeb, key: string): [number, number] | undefined {
-  for (const { a, b } of web.links) {
-    const other = a === key ? graph.get(b) : b === key ? graph.get(a) : undefined;
+function nearLinked(graph: Graph, keys: string[] = []): [number, number] | undefined {
+  for (const key of keys) {
+    const other = graph.get(key);
     if (other) return [other.x! + Math.random() * 20 - 10, other.y! + Math.random() * 20 - 10];
   }
 }

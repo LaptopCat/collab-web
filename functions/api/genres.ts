@@ -1,5 +1,5 @@
 /// <reference types="@cloudflare/workers-types" />
-import { badRequest, chunks, isName, isRecord, isWeight, states, upsertLinks, type State } from "../../server/shared";
+import { badRequest, chunks, getWeb, now, isName, isRecord, isWeight, states, upsertLinks, type State } from "../../server/shared";
 import { nameKey } from "../../src/name-key";
 
 interface Env {
@@ -11,14 +11,8 @@ interface Genre {
   color: string;
 }
 
-export const onRequestGet: PagesFunction<Env> = async ({ env }) => {
-  const [genres, links] = await env.DB.batch([
-    env.DB.prepare("SELECT key, name, color, state FROM genres"),
-    env.DB.prepare("SELECT a, b, weight FROM genre_links"),
-  ]);
-
-  return Response.json({ genres: genres.results, links: links.results });
-};
+export const onRequestGet: PagesFunction<Env> = (context) =>
+  getWeb(context, { name: "genres", select: "SELECT key, name, color, state FROM genres" }, "genre_links");
 
 // saves one genre, and when it was expanded, its related genres and the links to them
 export const onRequestPost: PagesFunction<Env> = async ({ request, env }) => {
@@ -45,9 +39,10 @@ export const onRequestPost: PagesFunction<Env> = async ({ request, env }) => {
 function upsertGenres(db: D1Database, rows: (Genre & { state: State })[]) {
   return db
     .prepare(
-      `INSERT INTO genres (key, name, color, state) VALUES ${rows.map(() => "(?, ?, ?, ?)").join(", ")}
+      `INSERT INTO genres (key, name, color, state, updated) VALUES ${rows.map(() => `(?, ?, ?, ?, ${now})`).join(", ")}
        ON CONFLICT (key) DO UPDATE SET
-         state = CASE WHEN excluded.state = 'idle' THEN genres.state ELSE excluded.state END`,
+         state = CASE WHEN excluded.state = 'idle' THEN genres.state ELSE excluded.state END,
+         updated = excluded.updated`,
     )
     .bind(...rows.flatMap((row) => [nameKey(row.name), row.name, row.color, row.state]));
 }

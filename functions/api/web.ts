@@ -1,5 +1,5 @@
 /// <reference types="@cloudflare/workers-types" />
-import { badRequest, chunks, isName, isRecord, isWeight, states, upsertLinks, type State } from "../../server/shared";
+import { badRequest, chunks, getWeb, now, isName, isRecord, isWeight, states, upsertLinks, type State } from "../../server/shared";
 import { nameKey } from "../../src/name-key";
 
 interface Env {
@@ -11,14 +11,8 @@ interface Credit {
   artistId?: number | null;
 }
 
-export const onRequestGet: PagesFunction<Env> = async ({ env }) => {
-  const [artists, links] = await env.DB.batch([
-    env.DB.prepare("SELECT key, name, artist_id AS artistId, state FROM artists"),
-    env.DB.prepare("SELECT a, b, weight FROM links"),
-  ]);
-
-  return Response.json({ artists: artists.results, links: links.results });
-};
+export const onRequestGet: PagesFunction<Env> = (context) =>
+  getWeb(context, { name: "artists", select: "SELECT key, name, artist_id AS artistId, state FROM artists" }, "links");
 
 // saves one artist, and when it was expanded, its collaborators and the links to them
 export const onRequestPost: PagesFunction<Env> = async ({ request, env }) => {
@@ -45,10 +39,11 @@ export const onRequestPost: PagesFunction<Env> = async ({ request, env }) => {
 function upsertArtists(db: D1Database, rows: (Credit & { state: State })[]) {
   return db
     .prepare(
-      `INSERT INTO artists (key, name, artist_id, state) VALUES ${rows.map(() => "(?, ?, ?, ?)").join(", ")}
+      `INSERT INTO artists (key, name, artist_id, state, updated) VALUES ${rows.map(() => `(?, ?, ?, ?, ${now})`).join(", ")}
        ON CONFLICT (key) DO UPDATE SET
          artist_id = coalesce(artists.artist_id, excluded.artist_id),
-         state = CASE WHEN excluded.state = 'idle' THEN artists.state ELSE excluded.state END`,
+         state = CASE WHEN excluded.state = 'idle' THEN artists.state ELSE excluded.state END,
+         updated = excluded.updated`,
     )
     .bind(...rows.flatMap((row) => [nameKey(row.name), row.name, row.artistId ?? null, row.state]));
 }
