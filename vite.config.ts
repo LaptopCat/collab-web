@@ -1,9 +1,6 @@
 import tailwindcss from "@tailwindcss/vite";
 import { defineConfig } from "vite";
 
-// local dev reads the shared webs from the deployed site; writes stay here and go nowhere
-const liveApi = process.env.API_TARGET ?? "https://web.noisedex.com";
-
 export default defineConfig({
   plugins: [
     tailwindcss(),
@@ -22,7 +19,8 @@ export default defineConfig({
   ],
   server: {
     proxy: {
-      "/api": { target: liveApi, changeOrigin: true },
+      // local dev reads the shared webs from the deployed site, the plugin above drops writes
+      "/api": { target: "https://web.noisedex.com", changeOrigin: true },
     },
   },
   build: {
