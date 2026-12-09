@@ -146,12 +146,11 @@ export class Graph {
     { via = [], avoid = [] }: { via?: Node[]; avoid?: Node[] } = {},
   ) {
     const blocked = new Set(avoid);
-    if (blocked.has(from) || blocked.has(to)) return;
 
     // an end already counts as passed through. the order of the rest is picked by the table below,
     // so cap their count before the subset table gets too big for a field update
     const stops = [...new Set(via)].filter((node) => node !== from && node !== to);
-    if (stops.length > maxStops || stops.some((node) => blocked.has(node))) return;
+    if (stops.length > maxStops) return;
 
     const start = this.walk(from, blocked);
     if (!stops.length) return pathTo(start.parent, from, to);
@@ -161,18 +160,17 @@ export class Graph {
     const terminals = [from, ...stops, to];
     const last = stops.length + 1;
     const full = (1 << stops.length) - 1;
-    const unreachable = Infinity;
-    const distance = (a: number, b: number) => searches[a].distance.get(terminals[b]) ?? unreachable;
+    const distance = (a: number, b: number) => searches[a].distance.get(terminals[b]) ?? Infinity;
 
     // dp[mask][i] is the fewest hops from the start to via i, having passed the via nodes in mask
-    const dp = Array.from({ length: full + 1 }, () => new Array<number>(stops.length).fill(unreachable));
+    const dp = Array.from({ length: full + 1 }, () => new Array<number>(stops.length).fill(Infinity));
     const previous = Array.from({ length: full + 1 }, () => new Array<number>(stops.length).fill(-1));
 
     for (let i = 0; i < stops.length; i++) dp[1 << i][i] = distance(0, i + 1);
 
     for (let mask = 1; mask <= full; mask++) {
       for (let i = 0; i < stops.length; i++) {
-        if (!(mask & (1 << i)) || dp[mask][i] === unreachable) continue;
+        if (!(mask & (1 << i)) || dp[mask][i] === Infinity) continue;
 
         for (let j = 0; j < stops.length; j++) {
           if (mask & (1 << j)) continue;
@@ -187,7 +185,7 @@ export class Graph {
       }
     }
 
-    let best = unreachable;
+    let best = Infinity;
     let lastStop = -1;
 
     for (let i = 0; i < stops.length; i++) {

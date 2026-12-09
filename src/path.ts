@@ -41,8 +41,6 @@ export function createPath(graph: Graph, web: View) {
 
   const isOpen = () => panel.hasAttribute("data-show");
 
-  const isNode = (node: Node | undefined): node is Node => !!node;
-
   function searchNodes(term: string, exclude = new Set<Node>()) {
     const key = nameKey(term);
     const matches = graph.nodes.filter((node) => !exclude.has(node) && node.key.includes(key));
@@ -74,11 +72,9 @@ export function createPath(graph: Graph, web: View) {
     createSearch<Node>({
       input,
       results: input.nextElementSibling as HTMLUListElement,
-      search: async (term) => {
-        // a node cannot be both an end and a constraint, or be both via and avoided
-        const exclude = new Set([...chosen.via, ...chosen.avoid, ...ends.filter(isNode)]);
-        return searchNodes(term, exclude);
-      },
+      // a node cannot be both an end and a constraint, or be both via and avoided
+      search: async (term) =>
+        searchNodes(term, new Set([...chosen.via, ...chosen.avoid, ...ends.filter((end) => end !== undefined)])),
       show: (node) => ({ name: node.name, color: node.color, meta: node.noise?.genre }),
       pick: (node) => {
         addConstraint(kind, node);
@@ -264,7 +260,6 @@ export function createPath(graph: Graph, web: View) {
     if (ends[0] && ends[1]) trace();
   });
 
-  renderConstraints();
   renderResult(undefined);
 
   return {
