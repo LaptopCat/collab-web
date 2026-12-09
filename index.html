@@ -35,7 +35,7 @@
 
     <div
       id="path"
-      class="panel fixed top-[max(16px,env(safe-area-inset-top))] right-4 z-20 hidden w-[min(300px,calc(100vw-32px))] p-3 data-show:block max-lg:top-[calc(max(16px,env(safe-area-inset-top))+60px)]"
+      class="panel fixed top-[max(16px,env(safe-area-inset-top))] right-4 z-20 hidden max-h-[calc(100dvh-32px)] w-[min(300px,calc(100vw-32px))] overflow-y-auto p-3 data-show:block max-lg:top-[calc(max(16px,env(safe-area-inset-top))+60px)] max-lg:max-h-[calc(100dvh-92px)]"
     >
       <div class="mb-2 flex items-center justify-between">
         <span class="text-soft">path between two artists</span>
@@ -58,6 +58,32 @@
             id="path-to"
             type="search"
             placeholder="to"
+            autocomplete="off"
+            spellcheck="false"
+            class="h-9 w-full border border-line bg-bg px-3 text-base transition-colors duration-150 ease-out placeholder:text-muted focus:border-ink/20 focus:outline-none"
+          />
+          <ul class="panel absolute inset-x-0 top-full z-10 mt-1 hidden"></ul>
+        </div>
+        <div class="relative">
+          <div id="path-via-chips" class="mb-1 flex flex-wrap gap-1 empty:hidden"></div>
+          <input
+            id="path-via"
+            type="search"
+            placeholder="must pass through"
+            aria-label="artists the path must pass through"
+            autocomplete="off"
+            spellcheck="false"
+            class="h-9 w-full border border-line bg-bg px-3 text-base transition-colors duration-150 ease-out placeholder:text-muted focus:border-ink/20 focus:outline-none"
+          />
+          <ul class="panel absolute inset-x-0 top-full z-10 mt-1 hidden"></ul>
+        </div>
+        <div class="relative">
+          <div id="path-avoid-chips" class="mb-1 flex flex-wrap gap-1 empty:hidden"></div>
+          <input
+            id="path-avoid"
+            type="search"
+            placeholder="avoid"
+            aria-label="artists the path must avoid"
             autocomplete="off"
             spellcheck="false"
             class="h-9 w-full border border-line bg-bg px-3 text-base transition-colors duration-150 ease-out placeholder:text-muted focus:border-ink/20 focus:outline-none"

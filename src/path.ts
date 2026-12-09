@@ -11,6 +11,19 @@ interface View {
   onChange(listener: () => void): void;
 }
 
+type Constraint = "via" | "avoid";
+
+interface ConstraintField {
+  kind: Constraint;
+  input: HTMLInputElement;
+  chips: HTMLDivElement;
+}
+
+const labels: Record<Constraint, string> = {
+  via: "must pass through",
+  avoid: "avoid",
+};
+
 export function createPath(graph: Graph, web: View) {
   const panel = document.querySelector<HTMLDivElement>("#path")!;
   const toggle = document.querySelector<HTMLButtonElement>("#path-toggle")!;
@@ -19,11 +32,20 @@ export function createPath(graph: Graph, web: View) {
 
   const ends: (Node | undefined)[] = [undefined, undefined];
 
+  const chosen: Record<Constraint, Node[]> = { via: [], avoid: [] };
+
+  const fields = (["via", "avoid"] as Constraint[]).map((kind): ConstraintField => {
+    const input = document.querySelector<HTMLInputElement>(`#path-${kind}`)!;
+    return { kind, input, chips: document.querySelector<HTMLDivElement>(`#path-${kind}-chips`)! };
+  });
+
   const isOpen = () => panel.hasAttribute("data-show");
 
-  function searchNodes(term: string) {
+  const isNode = (node: Node | undefined): node is Node => !!node;
+
+  function searchNodes(term: string, exclude = new Set<Node>()) {
     const key = nameKey(term);
-    const matches = graph.nodes.filter((node) => node.key.includes(key));
+    const matches = graph.nodes.filter((node) => !exclude.has(node) && node.key.includes(key));
 
     // exact first, then names that start with the term, then the best connected
     const rank = (node: Node) => (node.key === key ? 0 : node.key.startsWith(key) ? 1 : 2);
@@ -48,10 +70,83 @@ export function createPath(graph: Graph, web: View) {
     input.addEventListener("blur", () => (input.value = ends[i]?.name ?? ""));
   });
 
+  for (const { kind, input } of fields) {
+    createSearch<Node>({
+      input,
+      results: input.nextElementSibling as HTMLUListElement,
+      search: async (term) => {
+        // an artist cannot be both an end and a constraint, or be both via and avoided
+        const exclude = new Set([...chosen.via, ...chosen.avoid, ...ends.filter(isNode)]);
+        return searchNodes(term, exclude);
+      },
+      show: (node) => ({ name: node.name, color: node.color, meta: node.noise?.genre }),
+      pick: (node) => {
+        addConstraint(kind, node);
+        input.value = "";
+      },
+    });
+
+    // a constraint is a chip, so the field itself starts empty again
+    input.addEventListener("blur", () => (input.value = ""));
+  }
+
   function setEnd(i: number, node: Node | undefined) {
     ends[i] = node;
     inputs[i].value = node?.name ?? "";
+
+    // an end is not a constraint, and a trace cannot avoid where it starts or ends
+    if (node) {
+      removeConstraint("via", node);
+      removeConstraint("avoid", node);
+    }
+
     trace();
+  }
+
+  function addConstraint(kind: Constraint, node: Node) {
+    if (chosen[kind].includes(node)) return;
+
+    chosen[kind].push(node);
+    renderConstraints();
+    trace();
+  }
+
+  function removeConstraint(kind: Constraint, node: Node) {
+    const list = chosen[kind];
+    const i = list.indexOf(node);
+    if (i < 0) return;
+
+    list.splice(i, 1);
+    renderConstraints();
+  }
+
+  function renderConstraints() {
+    for (const { kind, chips } of fields) {
+      chips.replaceChildren(
+        ...chosen[kind].map((node) => {
+          const chip = document.createElement("span");
+          chip.className = "inline-flex max-w-full items-center gap-1 border border-line bg-bg py-0.5 pr-0.5 pl-2 text-xs";
+
+          const name = document.createElement("span");
+          name.className = "truncate";
+          name.textContent = node.name;
+
+          const remove = document.createElement("button");
+          remove.type = "button";
+          remove.className =
+            "focus-ring grid size-5 flex-none cursor-pointer place-items-center text-muted transition-colors duration-150 ease-out hover:bg-raised hover:text-ink";
+          remove.setAttribute("aria-label", `remove ${node.name} from ${labels[kind]}`);
+          remove.textContent = "✕";
+          remove.addEventListener("click", () => {
+            removeConstraint(kind, node);
+            trace();
+          });
+
+          chip.append(icon(node.color), name, remove);
+          return chip;
+        }),
+      );
+    }
   }
 
   function open(show: boolean) {
@@ -61,6 +156,9 @@ export function createPath(graph: Graph, web: View) {
     if (!show) {
       ends.fill(undefined);
       inputs.forEach((input) => (input.value = ""));
+      chosen.via.length = 0;
+      chosen.avoid.length = 0;
+      renderConstraints();
       trace();
       return;
     }
@@ -81,7 +179,8 @@ export function createPath(graph: Graph, web: View) {
 
   function trace() {
     const [from, to] = ends;
-    const path = from && to ? graph.pathBetween(from, to) : undefined;
+    const path =
+      from && to ? graph.pathBetween(from, to, { via: chosen.via, avoid: chosen.avoid }) : undefined;
     const id = path?.map((node) => node.key).join("|") ?? "";
 
     if (id !== shown) {
@@ -100,7 +199,9 @@ export function createPath(graph: Graph, web: View) {
       hint.className = "text-sm text-muted";
       hint.textContent =
         ends[0] && ends[1]
-          ? "not connected yet. grow more of the web, the path shows up once they connect"
+          ? chosen.via.length || chosen.avoid.length
+            ? "no path matches those constraints yet. remove one, or grow more of the web"
+            : "not connected yet. grow more of the web, the path shows up once they connect"
           : "search for two, or tap them on the web";
       result.append(hint);
       return;
@@ -127,6 +228,14 @@ export function createPath(graph: Graph, web: View) {
 
       button.append(icon(node.color), name);
       button.addEventListener("click", () => web.focusOn(node));
+
+      if (chosen.via.includes(node) && node !== ends[0] && node !== ends[1]) {
+        const tag = document.createElement("span");
+        tag.className = "ml-auto text-xs text-muted";
+        tag.textContent = "via";
+        button.append(tag);
+      }
+
       row.append(button);
       list.append(row);
     }
@@ -143,6 +252,7 @@ export function createPath(graph: Graph, web: View) {
     if (ends[0] && ends[1]) trace();
   });
 
+  renderConstraints();
   renderResult(undefined);
 
   return {
